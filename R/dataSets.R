@@ -1,4 +1,4 @@
-#' Multiple Spell employment data
+#' Multiple Spell Employment Data
 #' 
 #' Subsample of 1000 persons from the national longitudinal survey of youth 1979 data. 
 #' Included covariates are age, children, ethnicity, marital status and sex. 
@@ -53,27 +53,27 @@
 #' @name unempMultiSpell
 #' @docType data
 #' @author David Koehler \email{koehler@imbie.uni-bonn.de}
-#' @source \href{https://www.nlsinfo.org/content/cohorts/NLSY97}{National Longitudinal Survey of Youth}
+#' @source \href{https://www.nlsinfo.org/content/cohorts/nlsy97}{National Longitudinal Survey of Youth}
 #' @usage data(unempMultiSpell)
 #' @keywords data
 NULL
 
-#'Crash 2 competing risk data
+#'Crash 2 Competing Risk Data
 #'
 #'Adapted version of the crash2 trial data as availlable in the package Hmisc. Both death or survival and main cause of death are included. 
 #'Death times are discretized into days. Included covariates are sex and age of patient, elapsed time between injury and 
 #'hospitalization, type of injury, systolic blood pressure, heart rate, respiratory rate, central capillary 
 #'refill time and total glascow coma score.
-#'#' \itemize{
+#' \itemize{
 #'   \item Column "time" is time until death or hospital discharge/transfer in weeks.
 #' }
 #' \itemize{
-#' \item Column "Status" denotes type of death\itemize{
-#'   \item bleeding
-#'   \item head injury
-#'   \item vascular occlusion 
-#'   \item multi organ failure
-#'   \item other
+#' \item Column "status" denotes type of death\itemize{
+#'   \item 1 - bleeding
+#'   \item 2 - head injury
+#'   \item 3 - vascular occlusion 
+#'   \item 4 - multi organ failure
+#'   \item 5 - other
 #'   \item NA if patient is not dead (see "statusSE")
 #'   }
 #' }

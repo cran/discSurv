@@ -55,5 +55,5 @@ TrueHaz <- c(TrueProbs [1], sapply(2:length(TrueProbs), function (x) TrueProbs [
 EstMargProb <- as.numeric(estMargProb(TrueHaz))
 stopifnot(all.equal(EstMargProb, TrueProbs))
 
-# Numerical issues
+# Numerical stability
 estMargProb(c(0-10*.Machine$double.eps, 1+10*.Machine$double.eps))

@@ -3,7 +3,7 @@
 \docType{data}
 \name{crash2}
 \alias{crash2}
-\title{Crash 2 competing risk data}
+\title{Crash 2 Competing Risk Data}
 \source{
 \link[Hmisc]{getHdata}
 }
@@ -15,16 +15,16 @@ Adapted version of the crash2 trial data as availlable in the package Hmisc. Bot
 Death times are discretized into days. Included covariates are sex and age of patient, elapsed time between injury and 
 hospitalization, type of injury, systolic blood pressure, heart rate, respiratory rate, central capillary 
 refill time and total glascow coma score.
-#' \itemize{
+\itemize{
   \item Column "time" is time until death or hospital discharge/transfer in weeks.
 }
 \itemize{
-\item Column "Status" denotes type of death\itemize{
-  \item bleeding
-  \item head injury
-  \item vascular occlusion 
-  \item multi organ failure
-  \item other
+\item Column "status" denotes type of death\itemize{
+  \item 1 - bleeding
+  \item 2 - head injury
+  \item 3 - vascular occlusion 
+  \item 4 - multi organ failure
+  \item 5 - other
   \item NA if patient is not dead (see "statusSE")
   }
 }

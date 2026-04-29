@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{dataLongSubDist}
 \alias{dataLongSubDist}
-\title{Data Matrix and Weights for Discrete Subdistribution Hazard Models}
+\title{Data Matrix And Weights For Discrete Subdistribution Hazard Models}
 \usage{
 dataLongSubDist(
   dataShort,
@@ -16,31 +16,32 @@ dataLongSubDist(
 )
 }
 \arguments{
-\item{dataShort}{Original data in short format ("class data.frame").}
+\item{dataShort}{Original data in short format (class "data.frame").
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
 \item{timeColumn}{Character specifying the column name of the observed event
-times ("logical vector"). It is required that the observed times are discrete ("integer vector").}
+times (class "logical"). It is required that the observed times are discrete (class "integer").}
 
 \item{eventColumns}{Character vector specifying the column names of the
-event indicators (excluding censoring events) ("logical vector"). It is required that a 0-1
+event indicators (excluding censoring events) (class "logical"). It is required that a 0-1
 coding is used for all events. The algorithm treats row sums of zero of all
 event columns as censored.}
 
 \item{eventColumnsAsFactor}{Should the argument \emph{eventColumns} be interpreted
-as column name of a factor variable ("logical vector")? Default is FALSE.}
+as column name of a factor variable (class "logical")? Default is FALSE.}
 
-\item{eventFocus}{Column name of the event of interest (type 1 event) ("character vector").}
+\item{eventFocus}{Column name of the event of interest or type 1 event (class "character").}
 
 \item{timeAsFactor}{Logical indicating whether time should be coded as a
-factor in the augmented data matrix("logical vector"). If FALSE, a numeric coding will be
+factor in the augmented data matrix (class "logical"). If FALSE, a numeric coding will be
 used.}
 
 \item{aggTimeFormat}{Instead of the usual long format, should every
-observation have all time intervals? ("logical vector") Default is standard
+observation have all time intervals? (class "logical") Default is standard
 long format. In the case of nonlinear risk score models, the time effect has
 to be integrated out before these can be applied to the C-index.}
 
-\item{lastTheoInt}{Gives the number of the last theoretic interval ("integer vector"). Only used, if aggTimeFormat==TRUE.}
+\item{lastTheoInt}{Gives the number of the last theoretic interval (class "integer"). Only used, if aggTimeFormat==TRUE.}
 }
 \value{
 Data frame with additional column "subDistWeights". The latter
@@ -58,6 +59,12 @@ needed for weighted maximum likelihood (ML) estimation of the discrete
 subdistribution model proposed by Berger et al. (2018). The model is a
 discrete-time extension of the original subdistribution model proposed by
 Fine and Gray (1999).
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -78,7 +85,7 @@ head(SubUnempDurLong)
 
 # Fit discrete subdistribution hazard model with logistic link function
 logisticSubDistr <- glm(y ~ timeInt + ui + age + logwage,
-                    family=binomial(), data = SubUnempDurLong, 
+                    family=stats::binomial, data = SubUnempDurLong, 
                     weights = SubUnempDurLong$subDistWeights)
 summary(logisticSubDistr)
 
@@ -181,6 +188,6 @@ mean(((1 - estSurv(predSubHaz1)) - cumInc_event1_X[2, 1:3])^2)
 \code{\link{dataLong}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

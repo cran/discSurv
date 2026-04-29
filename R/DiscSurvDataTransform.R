@@ -14,7 +14,7 @@
 # Output
 # Original data frame with discretized response in the first column
 
-#' Continuous to Discrete Transformation
+#' Continuous To Discrete Transformation
 #' 
 #' Discretizes continuous time variable into a specified grid of censored data
 #' for discrete survival analysis. It is a data preprocessing step, before the
@@ -22,23 +22,27 @@
 #' survival models.
 #' 
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
-#' @param timeColumn Name of the column of discrete survival times ("character vector").
-#' @param intervalLimits Right interval borders ("numeric vector"), e. g. if
+#' @param dataShort Original data in short format (class "data.frame"). Descriptions
+#' of data formats are available in \code{\link[discSurv]{discSurv-package}}.
+#' @param timeColumn Name of the column of discrete survival times (class "character").
+#' @param intervalLimits Right interval borders (class "numeric"), e. g. if
 #' the intervals are [0, a_1), [a_1, a_2), [a_2, a_max), then intervalLimits =
 #' c(a_1, a_2, a_max)
 #' @param equi Specifies if argument \emph{intervalLimits} should be interpreted as
-#' number of equidistant intervals ("logical vector").
+#' number of equidistant intervals (class "logical").
 #' @param timeAsFactor Specifies if the computed discrete time intervals should be 
-#' converted to a categorical variable ("logical vector"). Default is FALSE. 
+#' converted to a categorical variable (class "logical"). Default is FALSE. 
 #' In the default settings the discret time intervals are treated 
-#' as quantitative ("numeric vector").
+#' as quantitative (class "numeric").
 #' @return Gives the data set expanded with a first column "timeDisc". This
-#' column includes the discrete time intervals ("class factor").
+#' column includes the discrete time intervals (class "factor").
 #' @note In discrete survival analysis the survival times have to be
 #' categorized in time intervals. Therefore this function is required, if there
-#' are observed continuous survival times.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' are observed continuous survival times. Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}},
 #' \code{\link{dataLongCompRisks}}
 #' @references
@@ -69,7 +73,7 @@ contToDisc <- function(dataShort, timeColumn, intervalLimits, equi=FALSE, timeAs
   
   # Input checks
   # Correct formats
-  if(!is.data.frame(dataShort)) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
+  if(!identical(class(dataShort), "data.frame")) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
   if(!(is.character(timeColumn))) {stop("Argument *timeColumn* is not in the correct format! Please specify as character.")}
   if(length(timeColumn) != 1) {stop("Argument *timeColumn* is not in the correct format! Please specify as scalar with length one.")}
   if(equi==FALSE) {
@@ -149,39 +153,43 @@ contToDisc <- function(dataShort, timeColumn, intervalLimits, equi=FALSE, timeAs
 #' should be used instead. In the case of competing risks and no time varying
 #' covariates see function \code{\link{dataLongCompRisks}}.
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
+#' @param dataShort Original data in short format (class "data.frame"). Descriptions
+#' of data formats are available in \code{\link[discSurv]{discSurv-package}}.
 #' @param timeColumn Character giving the column name of the observed times. It
-#' is required that the observed times are discrete ("integer vector").
-#' @param eventColumn Column name of the event indicator ("character vector").
+#' is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character").
 #' It is required that this is a binary variable with 1=="event" and
 #' 0=="censored".
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? 
-#' Default is FALSE. In the default settings the column is treated as quantitative variable ("numeric vector").
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
 #' @param remLastInt Should the last theoretical interval be removed in long
-#' format ("logical vector")? Default setting (FALSE) is no deletion. This is only important, if the short format
-#' data includes the last theoretic interval [a_q, Inf). There are only events
+#' format (class "logical")? Default setting (FALSE) is no deletion. This is only important, if the short format
+#' data includes the last theoretic interval \eqn{\left[ a_q, \infty \right)}. There are only events
 #' in the last theoretic interval, so the discrete hazard is always one and these
 #' observations have to be excluded for estimation.
 #' @param aggTimeFormat Instead of the usual long format, should every
-#' observation have all time intervals ("logical vector")? Default is standard
+#' observation have all time intervals (class "logical")? Default is standard
 #' long format (FALSE). In the case of nonlinear risk score models, the time effect has
 #' to be integrated out before these can be applied to the C-index.
-#' @param lastTheoInt Gives the number of the last theoretic interval ("integer vector"). 
+#' @param lastTheoInt Gives the number of the last theoretic interval (class "integer"). 
 #' Only used, if argument \emph{aggTimeFormat} is set to TRUE.
 #' @return Original data.frame with three additional columns: \itemize{ \item
-#' {obj} Index of persons as integer vector \item {timeInt} Index of time
-#' intervals (factor) \item {y} Response in long format as binary vector.
-#' 1=="event happens in period timeInt" and zero otherwise. 
-#' If argument \emph{responseAsFactor} is set to TRUE, then responses will be coded as factor 
-#' in one column.}
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' {obj} Index of persons as class "integer" \item {timeInt} Index of time
+#' intervals (class "numeric" or "factor") \item {y} Response in long format as binary vector.
+#' 1=="event happens in period timeInt" and zero otherwise.}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link{contToDisc}}, \code{\link{dataLongTimeDep}},
 #' \code{\link{dataLongCompRisks}}
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
 #' @references
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
 #' \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
+#' \insertRef{schmidHellinger}{discSurv} \cr\cr
+#' \insertRef{spuckFlexibleTree}{discSurv} \cr\cr
 #' \insertRef{thompsonTreatment}{discSurv}
 #' @keywords datagen
 #' @examples
@@ -291,7 +299,7 @@ dataLong <- function(dataShort, timeColumn, eventColumn, timeAsFactor=FALSE,
                       remLastInt=FALSE, aggTimeFormat=FALSE, lastTheoInt=NULL) {
 
   # Input checks
-  if(!is.data.frame(dataShort)) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
+  if(!identical(class(dataShort), "data.frame")) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
   if(!(is.character(timeColumn))) {stop("Argument *timeColumn* is not in the correct format! Please specify as character.")}
   if(length(timeColumn)!=1) {stop("Argument *timeColumn* is not in the correct format! Please specify as scalar with length one.")}
   if(!(is.character(eventColumn))) {stop("Argument *eventColumn* is not in the correct format! Please specify as character.")}
@@ -412,17 +420,18 @@ dataLong <- function(dataShort, timeColumn, eventColumn, timeAsFactor=FALSE,
 #' two is missing). In this case it is assumed, that the values from the last
 #' observation stay constant over time until a new measurement was done.
 #' 
-#' @param dataSemiLong Original data in semi-long format ("class data.frame").
-#' @param timeColumn Character giving the column name of the observed times ("character vector"). 
-#' It is required that the observed times are discrete ("integer vector").
-#' @param eventColumn Column name of the event indicator ("character vector").
+#' @param dataSemiLong Original data in semi-long format (class "data.frame"). 
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
+#' @param timeColumn Character giving the column name of the observed times (class "character"). 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character").
 #' It is required that this is a binary variable with 1=="event" and
 #' 0=="censored".
-#' @param idColumn Name of column of identification number of persons ("character vector").
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? Default is
-#' FALSE. In case of default settings the discrete time intervals are treated as quantitative ("numeric vector"). 
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? Default is
+#' FALSE. In case of default settings the discrete time intervals are treated as quantitative (class "numeric"). 
 #' @return Original data in long format with three additional columns: \itemize{ \item
-#' {obj} Index of persons as integer vector \item {timeInt} Index of time
+#' {obj} Index of persons as class "integer" \item {timeInt} Index of time
 #' intervals (factor) \item {y} Response in long format as binary vector.
 #' 1=="event happens in period timeInt" and zero otherwise }
 #' @details In contrast to continuous survival (see e. g. \code{\link[survival]{Surv}}) 
@@ -431,12 +440,16 @@ dataLong <- function(dataShort, timeColumn, eventColumn, timeAsFactor=FALSE,
 #' included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 #' data set "dataSemiLong" contains all repeated measurements of each cluster in semi-long format (e. g. persons). 
 #' For further information see example \emph{Start-stop notation}.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{contToDisc}}, \code{\link{dataLong}},
 #' \code{\link{dataLongCompRisks}}
-#' @references 
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
+#' @references
 #' \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
+#' \insertRef{puthTreeTimeVary}{discSurv} \cr\cr
 #' \insertRef{thompsonTreatment}{discSurv}
 #' @keywords datagen
 #' @examples
@@ -482,7 +495,7 @@ dataLong <- function(dataShort, timeColumn, eventColumn, timeAsFactor=FALSE,
 dataLongTimeDep <- function(dataSemiLong, timeColumn, eventColumn, idColumn, timeAsFactor=FALSE) {
 
   # Input checks
-  if(!is.data.frame(dataSemiLong)) {stop("Argument *dataSemiLong* is not in the correct format! Please specify as data.frame object.")}
+  if(!identical(class(dataSemiLong), "data.frame")) {stop("Argument *dataSemiLong* is not in the correct format! Please specify as data.frame object.")}
   if(!(is.character(timeColumn))) {stop("Argument *timeColumn* is not in the correct format! Please specify as character.")}
   if(length(timeColumn)!=1) {stop("Argument *timeColumn* is not in the correct format! Please specify as scalar with length one.")}
   if(!(is.character(eventColumn))) {stop("Argument *eventColumn* is not in the correct format! Please specify as character.")}
@@ -521,7 +534,8 @@ dataLongTimeDep <- function(dataSemiLong, timeColumn, eventColumn, idColumn, tim
   lengthSplitDataSet <- 1:length(splitDataSet)
   
   # Get count of replicates in each split
-  Counts <- lapply(splitDataSet, function (x) c(diff(x [, timeColumn]), 1))
+  # Counts <- lapply(splitDataSet, function (x) c(diff(x [, timeColumn]), 1))
+  Counts <- lapply(splitDataSet, function(x) diff( c(0, x [, timeColumn] ) ) )
   SumCounts <- as.numeric(sapply(Counts, function (x) sum(x)))
   
   # Replicate indices in each split
@@ -585,7 +599,7 @@ dataLongTimeDep <- function(dataSemiLong, timeColumn, eventColumn, idColumn, tim
 
 
 
-#' Data Long Competing Risks Transformation
+#' Data Long Transformation For Competing Risks
 #' 
 #' Transforms short data format to long format for discrete survival modelling
 #' in the case of competing risks with right censoring. It is assumed that the
@@ -595,27 +609,28 @@ dataLongTimeDep <- function(dataSemiLong, timeColumn, eventColumn, idColumn, tim
 #' (competing risks). Either the observation is censored or one of the possible
 #' events takes place.
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
-#' @param timeColumn Character giving the column name of the observed times ("character vector"). It
-#' is required that the observed times are discrete ("integer vector").
-#' @param eventColumns Character vector giving the column names of the event
-#' indicators (excluding censoring column)("character vector"). It is required that all events are
+#' @param dataShort Original data in short format (class "data.frame").
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
+#' @param timeColumn Character giving the column name of the observed times (class "character"). It
+#' is required that the observed times are discrete (class "integer").
+#' @param eventColumns Column names of the event
+#' indicators without censoring column (class "character"). It is required that all events are
 #' binary encoded. If the sum of all event indicators is zero, then this is
 #' interpreted as a censored observation. Alternatively a column name of a
 #' factor representing competing events can be given. In this case the argument
 #' \emph{eventColumnsAsFactor} has to be set TRUE and the first level is assumed to
 #' represent censoring.
 #' @param eventColumnsAsFactor Should the argument \emph{eventColumns} be interpreted
-#' as column name of a factor variable ("logical vector")? Default is FALSE.
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? 
+#' as column name of a factor variable (class "logical")? Default is FALSE.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
 #' Default is FALSE. In the default settings the discrete time variable are treated as quantitative.
 #' @param aggTimeFormat Instead of the usual long format, should every
-#' observation have all time intervals ("logical vector")? Default is standard
+#' observation have all time intervals (class "logical")? Default is standard
 #' long format. In the case of nonlinear risk score models, the time effect has
 #' to be integrated out before these can be applied to the C-index.
-#' @param lastTheoInt Gives the number of the last theoretic interval ("integer
-#' vector"). Only used, if \emph{aggTimeFormat} is set to TRUE.
-#' @param responseAsFactor Should the response columns be given as factor ("logical vector")? 
+#' @param lastTheoInt Gives the number of the last theoretic interval (class "integer"). 
+#' Only used, if \emph{aggTimeFormat} is set to TRUE.
+#' @param responseAsFactor Should the response columns be given as factor (class "logical")? 
 #' Default is FALSE.
 #' @return Original data set in long format with additional columns \itemize{
 #' \item {obj} Gives identification number of objects (row index in short
@@ -633,13 +648,21 @@ dataLongTimeDep <- function(dataSemiLong, timeColumn, eventColumn, idColumn, tim
 #' included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 #' data set \emph{dataShort} contains all repeated measurements of each cluster (e. g. persons). 
 #' For further information see example \emph{Start-stop notation}.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{contToDisc}}, \code{\link{dataLongTimeDep}},
 #' \code{\link{dataLongCompRisksTimeDep}}
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
 #' @references 
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
-#' \insertRef{steeleMultistate}{discSurv} \cr\cr
-#' \insertRef{wijiUnemployment}{discSurv}
+#' \insertRef{bergerBoosting}{discSurv} \cr\cr
+#' \insertRef{bergerClassTree}{discSurv} \cr\cr
+#' \insertRef{wijiUnemployment}{discSurv} \cr\cr
+#' \insertRef{reinkeClaims}{discSurv} \cr\cr
+#' \insertRef{schmidCompRisks}{discSurv} \cr\cr
+#' \insertRef{schmidSurvivalTreeEpi}{discSurv} \cr\cr
+#' \insertRef{steeleMultistate}{discSurv}
 #' @keywords datagen
 #' @examples
 #' 
@@ -781,7 +804,7 @@ dataLongCompRisks <- function (dataShort, timeColumn, eventColumns, eventColumns
                                 responseAsFactor = FALSE) {
   
   # Input checks
-  if(!is.data.frame(dataShort)) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
+  if(!identical(class(dataShort), "data.frame")) {stop("Argument *dataShort* is not in the correct format! Please specify as data.frame object.")}
   if(!(is.character(timeColumn))) {stop("Argument *timeColumn* is not in the correct format! Please specify as character.")}
   if(length(timeColumn)!=1) {stop("Argument *timeColumn* is not in the correct format! Please specify as scalar with length one.")}
   if(!all(is.character(eventColumns))) {stop("Argument *eventColumns* is not in the correct format! Please specify as character.")}
@@ -805,7 +828,7 @@ dataLongCompRisks <- function (dataShort, timeColumn, eventColumns, eventColumns
   
   # Alternative input for competing risks coding 
   # as factor instead of multiple binary columns
-  if(eventColumnsAsFactor) {
+  if(eventColumnsAsFactor){
     respFact <- dataShort[, eventColumns]
     respMat <- model.matrix(~., data.frame(respFact))[, -1]
     eventColumns <- levels(respFact)[-1]
@@ -903,7 +926,7 @@ dataLongCompRisks <- function (dataShort, timeColumn, eventColumns, eventColumns
 # with time dependent covariates
 ##################################################################################
 
-#' Data Long Competing Risks Time Dependent Covariates Transformation
+#' Data Long Time Dependent Covariates Transformation For Competing Risks
 #' 
 #' Transforms short data format to long format for discrete survival modelling
 #' in the case of competing risks with right censoring. Covariates may vary
@@ -914,24 +937,25 @@ dataLongCompRisks <- function (dataShort, timeColumn, eventColumns, eventColumns
 #' two is missing). In this case it is assumed, that the values from the last
 #' observation stay constant over time until a new measurement was done.
 #' 
-#' @param dataSemiLong Original data in semi-long format ("class data.frame").
-#' @param timeColumn Character giving the column name of the observed times("logical vector"). It
-#' is required that the observed times are discrete ("integer vector").
+#' @param dataSemiLong Original data in semi-long format (class "data.frame").
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
+#' @param timeColumn Character giving the column name of the observed times (class "logical"). It
+#' is required that the observed times are discrete (class "integer").
 #' @param eventColumns Character vector giving the column names of the event
-#' indicators (excluding censoring column)("character vector"). It is required that all events are
+#' indicators without censoring column (class "character"). It is required that all events are
 #' binary encoded. If the sum of all event indicators is zero, then this is
 #' interpreted as a censored observation. Alternatively a column name of a
 #' factor representing competing events can be given. In this case the argument
 #' \emph{eventColumnsAsFactor} has to be set TRUE and the first level is assumed to
 #' represent censoring.
 #' @param eventColumnsAsFactor Should the argument eventColumns be intepreted
-#' as column name of a factor variable ("logical vector")? Default is FALSE.
+#' as column name of a factor variable (class "logical")? Default is FALSE.
 #' @param idColumn Name of column of identification number of persons as
-#' character("character vector").
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? Default is
+#' character (class "character").
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? Default is
 #' FALSE. In the default settings the discrete time intervals 
-#' are treated as quantitative ("numeric vector").
-#' @param responseAsFactor Should the response columns be given as factor ("logical vector")? 
+#' are treated as quantitative (class "numeric").
+#' @param responseAsFactor Should the response columns be given as factor (class "logical")? 
 #' Default is FALSE.
 #' @return Original data set in long format with additional columns \itemize{
 #' \item {obj} Gives identification number of objects (row index in short
@@ -949,9 +973,13 @@ dataLongCompRisks <- function (dataShort, timeColumn, eventColumns, eventColumns
 #' included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 #' data set \emph{dataSemiLong} contains all repeated measurements of each cluster in semi-long format (e. g. persons). 
 #' For further information see example \emph{Start-stop notation}.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{contToDisc}}, \code{\link{dataLong}},
 #' \code{\link{dataLongCompRisks}}
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
 #' @references
 #' \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
 #' \insertRef{thompsonTreatment}{discSurv}
@@ -1026,7 +1054,9 @@ dataLongCompRisksTimeDep <- function (dataSemiLong, timeColumn, eventColumns,
   }
   
   # Construct censoring variable in short format
-  indizeseventColumns <- sapply(1:length(eventColumns), function (x) which(eval(eventColumns [x]) == colnames(dataSemiLong)))
+  indizeseventColumns <- sapply(1:length(eventColumns), 
+                                function(x) which(eval(eventColumns [x]) == 
+                                                    colnames(dataSemiLong)))
   NoeventColumns <- length(indizeseventColumns)
   # dataSet_eventColumns <- dataSemiLong [, indizeseventColumns]
   # eventColumnsorShort <- 1 - rowSums(dataSet_eventColumns)
@@ -1043,7 +1073,8 @@ dataLongCompRisksTimeDep <- function (dataSemiLong, timeColumn, eventColumns,
   lengthSplitDataSet <- 1:length(splitDataSet)
   
   # Get count of replicates in each split
-  Counts <- lapply(splitDataSet, function (x) c(diff(x [, timeColumn]), 1))
+  # Counts <- lapply(splitDataSet, function (x) c(diff(x [, timeColumn]), 1))
+  Counts <- lapply(splitDataSet, function (x) diff( c(0, x [, timeColumn] ) ) )
   SumCounts <- as.numeric(sapply(Counts, function (x) sum(x)))
   
   # Replicate indices in each split
@@ -1118,7 +1149,7 @@ dataLongCompRisksTimeDep <- function (dataSemiLong, timeColumn, eventColumns,
 ###############
 # dataCensoring
 
-#' Data Censoring Transformation for short formats
+#' Data Censoring Transformation
 #' 
 #' Function for transformation of discrete survival times in censoring
 #' encoding. The original data is expanded to include the censoring process. 
@@ -1128,24 +1159,31 @@ dataLongCompRisksTimeDep <- function (dataSemiLong, timeColumn, eventColumns,
 #' information is used to constructs weights for predictive evaluation measures. 
 #' It is applicable in single event survival analysis.
 #' 
-#' @param dataShort Original data set in short format ("class data.frame").
-#' @param eventColumns Name of event columns ("character vector"). The
+#' @param dataShort Original data set in short format (class "data.frame").
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
+#' @param eventColumns Name of event columns (class "character"). The
 #' event columns have to be in binary format. If the sum of all events equals
 #' zero in a row, then this observation is interpreted as censored.
-#' @param timeColumn Name of column with discrete time intervals ("character vector").
+#' @param eventColumnsAsFactor Should the argument \emph{eventColumns} be interpreted
+#' as column name of a factor variable (class "logical")? Default is FALSE.
+#' @param timeColumn Name of column with discrete time intervals (class "character").
 #' @param shortFormat Is the supplied data set \emph{dataShort} not preprocessed 
-#' with function dataLong() ("logical vector")? Default is TRUE. If shortFormat=FALSE 
-#' then it is assumed that the data set was augmented with function dataLong(). 
+#' with function \code{\link{dataLong}} (class "logical")? Default is TRUE. If shortFormat=FALSE 
+#' then it is assumed that the data set was augmented with function \code{\link{dataLong}}. 
 #' @return Original data set as argument \emph{dataShort}, but with added censoring
 #' process as first variable in column "yCens".
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{contToDisc}},
 #' \code{\link{dataLong}}, \code{\link{dataLongTimeDep}},
 #' \code{\link{dataLongCompRisks}}
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
 #' @references 
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
 #' \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
-#' \insertRef{thompsonTreatment}{discSurv}
+#' \insertRef{thompsonTreatment}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords datagen
 #' @examples
 #' 
@@ -1188,7 +1226,18 @@ dataLongCompRisksTimeDep <- function (dataSemiLong, timeColumn, eventColumns,
 #' tail(CostMonthsCensor [CostMonthsCensor$obj==3, ], 10)
 #' 
 #' @export dataCensoring
-dataCensoring <- function(dataShort, eventColumns, timeColumn, shortFormat = TRUE){
+dataCensoring <- function(dataShort, eventColumns, eventColumnsAsFactor=FALSE,
+                          timeColumn, shortFormat = TRUE){
+  
+  # Alternative input for competing risks coding 
+  # as factor instead of multiple binary columns
+  if(eventColumnsAsFactor){
+    respFact <- dataShort[, eventColumns]
+    respMat <- model.matrix(~., data.frame(respFact))[, -1]
+    eventColumns <- levels(respFact)[-1]
+    dimnames(respMat) [[2]] <- eventColumns
+    dataShort <- cbind(respMat, dataShort)
+  }
   
   if(shortFormat){
     
@@ -1229,7 +1278,7 @@ dataCensoring <- function(dataShort, eventColumns, timeColumn, shortFormat = TRU
 #################
 # dataLongSubdist
 
-#' Data Matrix and Weights for Discrete Subdistribution Hazard Models
+#' Data Matrix And Weights For Discrete Subdistribution Hazard Models
 #' 
 #' Generates the augmented data matrix and the weights required for discrete
 #' subdistribution hazard modeling with right censoring.
@@ -1240,30 +1289,35 @@ dataCensoring <- function(dataShort, eventColumns, timeColumn, shortFormat = TRU
 #' discrete-time extension of the original subdistribution model proposed by
 #' Fine and Gray (1999).
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
+#' @param dataShort Original data in short format (class "data.frame").
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
 #' @param timeColumn Character specifying the column name of the observed event
-#' times ("logical vector"). It is required that the observed times are discrete ("integer vector").
+#' times (class "logical"). It is required that the observed times are discrete (class "integer").
 #' @param eventColumns Character vector specifying the column names of the
-#' event indicators (excluding censoring events) ("logical vector"). It is required that a 0-1
+#' event indicators (excluding censoring events) (class "logical"). It is required that a 0-1
 #' coding is used for all events. The algorithm treats row sums of zero of all
 #' event columns as censored.
 #' @param eventColumnsAsFactor Should the argument \emph{eventColumns} be interpreted
-#' as column name of a factor variable ("logical vector")? Default is FALSE.
-#' @param eventFocus Column name of the event of interest (type 1 event) ("character vector").
+#' as column name of a factor variable (class "logical")? Default is FALSE.
+#' @param eventFocus Column name of the event of interest or type 1 event (class "character").
 #' @param timeAsFactor Logical indicating whether time should be coded as a
-#' factor in the augmented data matrix("logical vector"). If FALSE, a numeric coding will be
+#' factor in the augmented data matrix (class "logical"). If FALSE, a numeric coding will be
 #' used.
 #' @param aggTimeFormat Instead of the usual long format, should every
-#' observation have all time intervals? ("logical vector") Default is standard
+#' observation have all time intervals? (class "logical") Default is standard
 #' long format. In the case of nonlinear risk score models, the time effect has
 #' to be integrated out before these can be applied to the C-index.
-#' @param lastTheoInt Gives the number of the last theoretic interval ("integer vector"). Only used, if aggTimeFormat==TRUE.
+#' @param lastTheoInt Gives the number of the last theoretic interval (class "integer"). Only used, if aggTimeFormat==TRUE.
 #' @return Data frame with additional column "subDistWeights". The latter
 #' column contains the weights that are needed for fitting a weighted binary
 #' regression model, as described in Berger et al. (2018). The weights are
 #' calculated by a life table estimator for the censoring event.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{dataLong}}
+#' @note Arguments to this function have to be
+#' specified in the required formats. Other objects are not supported. For example
+#' a common mistake is the usage of tibble data formats, that are not of class 
+#' "data.frame".
 #' @references 
 #' \insertRef{bergerSubdist}{discSurv} \cr\cr
 #' \insertRef{finePropHaz}{discSurv}
@@ -1287,7 +1341,7 @@ dataCensoring <- function(dataShort, eventColumns, timeColumn, shortFormat = TRU
 #' 
 #' # Fit discrete subdistribution hazard model with logistic link function
 #' logisticSubDistr <- glm(y ~ timeInt + ui + age + logwage,
-#'                     family=binomial(), data = SubUnempDurLong, 
+#'                     family=stats::binomial, data = SubUnempDurLong, 
 #'                     weights = SubUnempDurLong$subDistWeights)
 #' summary(logisticSubDistr)
 #' 
@@ -1384,13 +1438,13 @@ dataCensoring <- function(dataShort, eventColumns, timeColumn, shortFormat = TRU
 #' @export dataLongSubDist
 dataLongSubDist <- function(dataShort, timeColumn, eventColumns, 
                              eventColumnsAsFactor=FALSE, eventFocus, timeAsFactor=FALSE,
-                            aggTimeFormat=FALSE, lastTheoInt=NULL) {
+                            aggTimeFormat=FALSE, lastTheoInt=NULL){
   #######################
   # Construct long format
   
   # Alternative input for competing risks coding 
   # as factor instead of multiple binary columns
-  if(eventColumnsAsFactor) {
+  if(eventColumnsAsFactor){
     respFact <- dataShort[, eventColumns]
     respMat <- model.matrix(~., data.frame(respFact))[, -1]
     eventColumns <- levels(respFact)[-1]
@@ -1472,14 +1526,20 @@ dataLongSubDist <- function(dataShort, timeColumn, eventColumns,
   # Combine results
   if(timeAsFactor){timeInt <- factor(timeInt)}
   dataSetLong <- cbind(obj = obj, timeInt = timeInt, y = y, dataShort[obj, ])
-  Output <- cbind(dataSetLong, subDistWeights = weights)
+  if( !aggTimeFormat ){
+    # Exclude rows with subdistribution weights equal to zero
+    relInd <- which(weights!=0)
+    Output <- cbind(dataSetLong[relInd, ], subDistWeights = weights[relInd])
+  } else{
+    Output <- cbind(dataSetLong, subDistWeights = weights)
+  }
   return(Output)
 } 
 
 #################################
 # Multi Spell data transformation
 
-#' Data long transformation for multi spell analysis
+#' Data Long Transformation For Multi Spell Analysis
 #' 
 #' Transform data from short format into long format for discrete multi spell
 #' survival analysis and right censoring.
@@ -1493,23 +1553,24 @@ dataLongSubDist <- function(dataShort, timeColumn, eventColumns,
 #' t_ID1_1 < ... < t_ID1_k, t_ID2_1 < t_ID2_2 < ... < t_ID2_k, ... \
 #' eventColumn = 0, 1, ... , 2, 1, 0, ... , 0
 #' 
-#' @param dataSemiLong Original data in semi-long format ("class data.frame").
+#' @param dataSemiLong Original data in semi-long format (class "data.frame").
+#' Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.
 #' @param timeColumn Character giving the column name of the observed times. It
-#' is required that the observed times are discrete ("character vector").
-#' @param eventColumn Column name of the event status ("character vector"). The
+#' is required that the observed times are discrete (class "character").
+#' @param eventColumn Column name of the event status (class "character"). The
 #' events can take multiple values on a discrete scale (0, 1, 2, ...) and
-#' repetition of events is allowed (integer vector or class factor). 
+#' repetition of events is allowed (class "integer" or "factor"). 
 #' It is assumed that the number zero corresponds to censoring and all number > 0 
 #' represent the observed states between transitions.
 #' @param idColumn Name of column of identification number of persons as
-#' character("character vector").
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? Default is FALSE. 
-#' In the default settings the discrete time intervals are treated as quantitative ("numeric vector").
-#' @param spellAsFactor Should the spells be coded as factor ("logical vector")? Default is
+#' character (class "character").
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? Default is FALSE. 
+#' In the default settings the discrete time intervals are treated as quantitative (class "numeric").
+#' @param spellAsFactor Should the spells be coded as factor (class "logical")? Default is
 #' not to use factor. If the argument is false, the column is coded as numeric.
 #' @return Original data.frame with three additional columns: \itemize{ \item
-#' {obj} Index of persons as integer vector \item {timeInt} Index of time
-#' intervals (factor or integer vector) \item {spell} The spell gives the actual 
+#' {obj} Index of persons as class "integer" \item {timeInt} Index of time
+#' intervals (class "factor" or "integer") \item {spell} The spell gives the actual 
 #' state of each individual within a given discrete interval.
 #' \item {e0} Response transition in long format as binary vector. Column \emph{e0} represents censoring. 
 #' If \emph{e0} is coded one in the in the last observed time interval \emph{timeInt} of a person, 
@@ -1522,9 +1583,12 @@ dataLongSubDist <- function(dataShort, timeColumn, eventColumns,
 #' equals zero. For example in an illness-death model with three states ("healthy", "illness", "death")
 #' if an individual was healthy at the beginning of the study this has to be encoded with
 #' discrete time interval set to zero and event state "healthy".
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{contToDisc}}, \code{\link{dataLongTimeDep}},
 #' \code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisks}}
+#' @note Arguments to this function have to be specified in the required formats. 
+#' Other objects are not supported. For example a common mistake is the usage of 
+#' tibble data formats, that are not of class "data.frame".
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv} \cr\cr
 #' \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr

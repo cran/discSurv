@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{dataLongCompRisks}
 \alias{dataLongCompRisks}
-\title{Data Long Competing Risks Transformation}
+\title{Data Long Transformation For Competing Risks}
 \usage{
 dataLongCompRisks(
   dataShort,
@@ -16,13 +16,14 @@ dataLongCompRisks(
 )
 }
 \arguments{
-\item{dataShort}{Original data in short format ("class data.frame").}
+\item{dataShort}{Original data in short format (class "data.frame").
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
-\item{timeColumn}{Character giving the column name of the observed times ("character vector"). It
-is required that the observed times are discrete ("integer vector").}
+\item{timeColumn}{Character giving the column name of the observed times (class "character"). It
+is required that the observed times are discrete (class "integer").}
 
-\item{eventColumns}{Character vector giving the column names of the event
-indicators (excluding censoring column)("character vector"). It is required that all events are
+\item{eventColumns}{Column names of the event
+indicators without censoring column (class "character"). It is required that all events are
 binary encoded. If the sum of all event indicators is zero, then this is
 interpreted as a censored observation. Alternatively a column name of a
 factor representing competing events can be given. In this case the argument
@@ -30,20 +31,20 @@ factor representing competing events can be given. In this case the argument
 represent censoring.}
 
 \item{eventColumnsAsFactor}{Should the argument \emph{eventColumns} be interpreted
-as column name of a factor variable ("logical vector")? Default is FALSE.}
+as column name of a factor variable (class "logical")? Default is FALSE.}
 
-\item{timeAsFactor}{Should the time intervals be coded as factor ("logical vector")? 
+\item{timeAsFactor}{Should the time intervals be coded as factor (class "logical")? 
 Default is FALSE. In the default settings the discrete time variable are treated as quantitative.}
 
 \item{aggTimeFormat}{Instead of the usual long format, should every
-observation have all time intervals ("logical vector")? Default is standard
+observation have all time intervals (class "logical")? Default is standard
 long format. In the case of nonlinear risk score models, the time effect has
 to be integrated out before these can be applied to the C-index.}
 
-\item{lastTheoInt}{Gives the number of the last theoretic interval ("integer
-vector"). Only used, if \emph{aggTimeFormat} is set to TRUE.}
+\item{lastTheoInt}{Gives the number of the last theoretic interval (class "integer"). 
+Only used, if \emph{aggTimeFormat} is set to TRUE.}
 
-\item{responseAsFactor}{Should the response columns be given as factor ("logical vector")? 
+\item{responseAsFactor}{Should the response columns be given as factor (class "logical")? 
 Default is FALSE.}
 }
 \value{
@@ -74,6 +75,12 @@ information is to use the stop time. Start time does not matter, because all dis
 included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 data set \emph{dataShort} contains all repeated measurements of each cluster (e. g. persons). 
 For further information see example \emph{Start-stop notation}.
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -205,15 +212,19 @@ mean((coefModels[seq(8, length(coefModels), 2)] - betaCoef_event2)^2) # Event 2
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
-\insertRef{steeleMultistate}{discSurv} \cr\cr
-\insertRef{wijiUnemployment}{discSurv}
+\insertRef{bergerBoosting}{discSurv} \cr\cr
+\insertRef{bergerClassTree}{discSurv} \cr\cr
+\insertRef{wijiUnemployment}{discSurv} \cr\cr
+\insertRef{reinkeClaims}{discSurv} \cr\cr
+\insertRef{schmidCompRisks}{discSurv} \cr\cr
+\insertRef{schmidSurvivalTreeEpi}{discSurv} \cr\cr
+\insertRef{steeleMultistate}{discSurv}
 }
 \seealso{
 \code{\link{contToDisc}}, \code{\link{dataLongTimeDep}},
 \code{\link{dataLongCompRisksTimeDep}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

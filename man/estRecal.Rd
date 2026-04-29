@@ -2,20 +2,20 @@
 % Please edit documentation in R/DiscSurvEvaluation.R
 \name{estRecal}
 \alias{estRecal}
-\title{Logistic recalibration based on linear predictors}
+\title{Logistic Recalibration Based On Linear Predictors}
 \usage{
 estRecal(testLinPred, testDataLong, weights = NULL)
 }
 \arguments{
-\item{testLinPred}{Calculated linear predictor on the validation data with model fitted on training data ("numeric vector").}
+\item{testLinPred}{Calculated linear predictor on the validation data with model fitted on training data (class "numeric").}
 
-\item{testDataLong}{Validation data set in long format ("class data.frame").}
+\item{testDataLong}{Validation data set in long format (class "data.frame").}
 
-\item{weights}{Weights used in estimation of the logistic recalibration model ("numeric vector"). 
+\item{weights}{Weights used in estimation of the logistic recalibration model (class "numeric"). 
 Default is no weighting (NULL).}
 }
 \value{
-Continuation ratio model that calibrates estimated discrete hazards to new validation environment ("class glm, lm").
+Continuation ratio model that calibrates estimated discrete hazards to new validation environment (class c("glm", "lm")).
 }
 \description{
 Fits a logistic recalibration model to independent test data. It updates the intercept and slope parameters. 
@@ -23,6 +23,19 @@ It is assumed that the factor levels of time are equal in both training and vali
 Time dependent covariates, discrete cause specific competing risks and subdistribution hazards are also supported.
 }
 \details{
+Three statistical tests for recalibration are computed. The coefficient
+\emph{alpha} is the intercept and \emph{beta} is the slope parameter of the 
+recalibration model. 
+\itemize{ \item{Test1} Tests the overall reliability of predictions with null 
+hypothesis \eqn{\alpha=0} and \eqn{\beta=0}.
+\item{Test2} Tests incorrect calibration given appropriate refinement with 
+null hypothesis \eqn{\alpha=0} given \eqn{\beta=1}.
+\item{Test3} Tests refinement given corrected calibration with null 
+hypothesis \eqn{\beta=1} given estimated \eqn{\alpha}. }
+In case of competing risks the test assume an extendend null hypothesis that
+includes all events for each test type.
+}
+\note{
 Updates estimated hazards of discrete survival models to better adapt to a different environment. 
 If there are substantial environment changes the predicted probabilities will differ between two environments.
 Logistic recalibration may be used to improve the calibration of predicted probabilities by 
@@ -66,9 +79,9 @@ hazOrg <- predict(glmFit, newdata = valSet_long, type = "response")
 hazRecal <- predict(recalModel, newdata = data.frame(linPred), type = "response")
 
 # Before logistic recalibration
-calibrationPlot(hazOrg, testDataLong = valSet_long)
+calPlot(hazOrg, testDataLong = valSet_long)
 # After logistic recalibration
-calibrationPlot(hazRecal, testDataLong = valSet_long)
+calPlot(hazRecal, testDataLong = valSet_long)
 
 ############################
 # Two cause specific hazards 
@@ -98,11 +111,11 @@ names(predDat) <- recalModel@misc$colnames.x[-1]
 hazRecal <- predictvglm(recalModel, newdata = predDat, type = "response")
 
 # Before logistic recalibration
-calibrationPlot(hazOrg, testDataLong = valSet_long, event = "e1")
-calibrationPlot(hazOrg, testDataLong = valSet_long, event = "e2")
+calPlot(hazOrg, testDataLong = valSet_long, event = "e1")
+calPlot(hazOrg, testDataLong = valSet_long, event = "e2")
 # After logistic recalibration
-calibrationPlot(hazRecal, testDataLong = valSet_long, event = "e1")
-calibrationPlot(hazRecal, testDataLong = valSet_long, event = "e2")
+calPlot(hazRecal, testDataLong = valSet_long, event = "e1")
+calPlot(hazRecal, testDataLong = valSet_long, event = "e2")
 
 ###############################
 # Subdistribution hazards model
@@ -132,21 +145,23 @@ hazRecal <- predict(recalModel, newdata = data.frame(linPred), type = "response"
 weights = valSet_long$subDistWeights)
 
 # Before logistic recalibration
-calibrationPlot(hazOrg, testDataLong = valSet_long,
+calPlot(hazOrg, testDataLong = valSet_long,
 weights=valSet_long$subDistWeights)
 # After logistic recalibration
-calibrationPlot(hazRecal, testDataLong = valSet_long,
+calPlot(hazRecal, testDataLong = valSet_long,
 weights=valSet_long$subDistWeights)
 
 }
 \references{
-\insertRef{heyardValCompRisks}{discSurv}
+\insertRef{heyardValCompRisks}{discSurv} \cr\cr
+\insertRef{validationProb}{discSurv}
 }
 \seealso{
-(Calibration plots links) \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, \code{\link{dataLongCompRisks}}, 
-\code{\link{dataLongCompRisksTimeDep}}, \code{\link{dataLongSubDist}}
+\code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, 
+\code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisksTimeDep}}, 
+\code{\link{dataLongSubDist}}, \code{\link{calPlot}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{survival}

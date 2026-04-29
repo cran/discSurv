@@ -2,10 +2,10 @@
 % Please edit documentation in R/minNodeSizePruningCompRisks.R
 \name{minNodePruningCompRisks}
 \alias{minNodePruningCompRisks}
-\title{Minimal Node Size Pruning in the Presence of Competing Risks}
+\title{Minimal Node Size Pruning For Competing Risks}
 \usage{
 minNodePruningCompRisks(
-  formula,
+  formulaVariable,
   data,
   treetype = "rpart",
   splitruleranger = "gini",
@@ -13,45 +13,53 @@ minNodePruningCompRisks(
   indexList,
   timeColumn,
   eventColumns,
-  lambda = 1,
-  logOut = FALSE
+  alpha = 1,
+  logOut = FALSE,
+  eventColumnsAsFactor = FALSE,
+  ...
 )
 }
 \arguments{
-\item{formula}{Model formula for tree fitting("class formula")}
+\item{formulaVariable}{Model formula for tree fitting (class "formula") of the form "~ x1 + x2 + ..." without response.}
 
 \item{data}{Discrete survival data in short format for which a survival tree is
-to be fitted ("class data.frame").}
+to be fitted (class "data.frame").}
 
-\item{treetype}{Type of tree to be fitted. Possible values are "rpart" or "ranger" ("character vector"). The default
+\item{treetype}{Type of tree to be fitted. Possible values are "rpart" or "ranger" (class "character"). The default
 is to fit an rpart tree; when "ranger" is chosen, a ranger forest with a single tree is fitted.}
 
-\item{splitruleranger}{String specifying the splitting rule of the ranger tree ("character vector"). 
+\item{splitruleranger}{String specifying the splitting rule of the ranger tree (class "character"). 
 Possible values are either "gini" or "extratrees". Default is "gini".}
 
-\item{sizes}{Vector of different node sizes to try ("integer vector"). 
+\item{sizes}{Vector of different node sizes to try (class "integer"). 
 Values need to be non-negative.}
 
-\item{indexList}{List of data partitioning indices for cross-validation ("class list").
-Each element represents the test indices of one fold ("integer vector").}
+\item{indexList}{List of data partitioning indices for cross-validation (class "list").
+Each element represents the test indices of one fold (class "integer").}
 
 \item{timeColumn}{Character giving the column name of the observed times in
-the "data"-argument("character vector").}
+the "data"-argument (class "character").}
 
 \item{eventColumns}{Character vector giving the column names of the event
-indicators (excluding censoring column) in the "data"-argument("character vector").}
+indicators (excluding censoring column) in the "data"-argument (class "character").}
 
-\item{lambda}{Parameter for laplace-smoothing. A value of 0 corresponds to 
-no laplace-smoothing ("numeric vector").}
+\item{alpha}{Parameter for laplace-smoothing. A value of 0 corresponds to 
+no laplace-smoothing (class "numeric").}
 
-\item{logOut}{Logical value("logical vector"). If True, computation progress will be written to
+\item{logOut}{Logical value (class "logical"). If True, computation progress will be written to
 console.}
+
+\item{eventColumnsAsFactor}{Should the argument eventColumns be intepreted
+as column name of a factor variable (class "logical")? Default is FALSE.}
+
+\item{...}{Additional arguments to the estimation function. It is either "rpart" 
+or "ranger" (see argument \emph{treetype}).}
 }
 \value{
 A list containing the two items
 \itemize{
-  \item Optimal minimal node size - Node size with lowest out-of-sample log-likelihood
-  \item tree - a tree object with type corresponding to \emph{treetype} argument with the optimal minimal node size
+  \item OptimNodeSize - Node size with lowest out-of-sample log-likelihood
+  \item OptimTree - A tree object with type corresponding to \emph{treetype} argument with the optimal minimal node size
 }
 }
 \description{
@@ -65,25 +73,44 @@ for each node size in \emph{sizes} and returns the node size for which the log
 likelihood was minimal. Also returns an rpart tree with the optimal minimal 
 node size using the entire data set.
 }
+\note{
+Note that depending on argument \emph{treetype} some arguments are fixed
+and can not be changed:
+\itemize{
+  \item \emph{treetype}="rpart": formula, data, method, minbucket
+  \item \emph{treetype}="ranger": formula, data, num.trees, mtry, 
+  classification, splitrule, replace, sample.fraction, min.node.size
+}
+}
 \examples{
 # Example unemployment data
 library(Ecdat)
 library(caret)
 data(UnempDur)
+
 # Select training and testing subsample
 subUnempDur <- UnempDur[which(UnempDur$spell < 10),]
 subUnempDur <- subUnempDur[1:250,]
-#creating status variable for data partitioning
+
+# Creating status variable for data partitioning
 subUnempDur$status <- ifelse(subUnempDur$censor1, 1, 
 ifelse(subUnempDur$censor2, 2, ifelse(
 subUnempDur$censor3, 3, ifelse(subUnempDur$censor4, 4, 0))))
-indexList <- createFolds(subUnempDur$status*max(subUnempDur$spell) + subUnempDur$spell, k = 5)
-# performing minimal node size pruning
-formula <- responses ~ timeInt + age + logwage
+
+# Create cross validation sets
+# Stratified by events and time distribution
+set.seed(1972)
+indexList <- createFolds(factor(paste(subUnempDur$status, 
+subUnempDur$spell, sep="_")), k = 5)
+
+# Perform minimal node size pruning
+formula1 <- ~ timeInt + age + logwage
 sizes <- 1:10
 timeColumn <- "spell"
 eventColumns <- c("censor1", "censor2", "censor3","censor4")
-optiTree <- minNodePruningCompRisks(formula, subUnempDur, treetype = "rpart", sizes = sizes, 
-indexList = indexList, timeColumn = timeColumn, eventColumns = eventColumns, lambda = 1, 
+optiTree <- minNodePruningCompRisks(formula1, subUnempDur, treetype = "rpart", sizes = sizes, 
+indexList = indexList, timeColumn = timeColumn, eventColumns = eventColumns, alpha = 1, 
 logOut = TRUE)
+plot(optiTree)
+
 }

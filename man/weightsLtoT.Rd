@@ -9,30 +9,34 @@ weightsLtoT(
   dataShortTest,
   timeColumn,
   eventColumns,
-  eventFocus
+  eventFocus,
+  eventColumnsAsFactor = FALSE
 )
 }
 \arguments{
-\item{dataShortTrain}{Learning data in short format ("class data.frame").}
+\item{dataShortTrain}{Learning data in short format (class "data.frame").}
 
-\item{dataShortTest}{Test data in short format ("class data.frame").}
+\item{dataShortTest}{Test data in short format (class "data.frame").}
 
-\item{timeColumn}{Character specifying the column name of the observed event times ("character vector"). 
-It is required that the observed times are discrete ("integer vector").}
+\item{timeColumn}{Character specifying the column name of the observed event times (class "character"). 
+It is required that the observed times are discrete (class "integer").}
 
-\item{eventColumns}{Character vector specifying the column names of the event indicators ("logical vector")(excluding censoring events). 
+\item{eventColumns}{Character vector specifying the column names of the event indicators (class "logical")(excluding censoring events). 
 It is required that a 0-1 coding is used for all events. The algorithm treats row sums of zero of all event columns as censored.}
 
-\item{eventFocus}{Column name of the event of interest, which corresponds to the type 1 event ("character vector").}
+\item{eventFocus}{Column name of the event of interest, which corresponds to the type 1 event (class "character").}
+
+\item{eventColumnsAsFactor}{Should the argument \emph{eventColumns} be interpreted
+as column name of a factor variable (class "logical")? Default is FALSE.}
 }
 \value{
 Subdstribution weights for the test data in long format using the estimated 
-censoring survival function from the learning data ("numeric vector"). The length of the 
+censoring survival function from the learning data (class "numeric"). The length of the 
 vector is equal to the number of observations of the long test data.
 }
 \description{
 Function to compute new subdistribution weights for a test data set based on the estimated 
-censoring survival function from a learning data set
+censoring survival function from a learning data set.
 }
 \examples{
 ####################
@@ -66,17 +70,19 @@ family = binomial(), weights = trainSet_long$subDistWeights)
 predHazards <- predict(glmFit, newdata = valSet_long, type = "response")
 
 # Calibration plot 
-calibrationPlot(predHazards, testDataLong = valSet_long, weights = valSet_long$subDistWeights)
+calPlot(predHazards, testDataLong = valSet_long, weights = valSet_long$subDistWeights)
 
 }
 \references{
-\insertRef{bergerSubdist}{discSurv}
+\insertRef{bergerSubdist}{discSurv} \cr\cr 
+\insertRef{bergerAssessing}{discSurv} \cr\cr
+\insertRef{zadehImpSubDist}{discSurv}
 }
 \seealso{
-\code{\link{dataLongSubDist}}, \code{\link{calibrationPlot}}
+\code{\link{dataLongSubDist}}, \code{\link{calPlot}}
 }
 \author{
-Moritz Berger \email{moritz.berger@imbie.uni-bonn.de} \cr \url{https://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
+Moritz Berger \email{moritz.berger@zi-mannheim.de}
 }
 \keyword{discrete}
 \keyword{hazards}

@@ -3,26 +3,39 @@
 \name{lifeTable}
 \alias{lifeTable}
 \alias{print.discSurvLifeTable}
-\title{Life Table Construction and Estimates}
+\title{Life Table}
 \usage{
-lifeTable(dataShort, timeColumn, eventColumn, intervalLimits = NULL)
+lifeTable(
+  dataShort,
+  timeColumn,
+  eventColumn,
+  intervalLimits = NULL,
+  censInterval = "middle"
+)
 
-\method{print}{discSurvLifeTable}(x, ...)
+\method{print}{discSurvLifeTable}(x, firstRows = 5, ...)
 }
 \arguments{
-\item{dataShort}{Original data in short format ("class data.frame").}
+\item{dataShort}{Original data in short format (class "data.frame").}
 
-\item{timeColumn}{Name of the column with discrete survival times ("character vector").}
+\item{timeColumn}{Name of the column with discrete survival times (class "character").}
 
 \item{eventColumn}{Gives the column name of the event indicator (1=observed,
-0=censored) ("character vector").}
+0=censored) (class "character").}
 
 \item{intervalLimits}{Optional names of the intervals for each row, e. g.
-[a_0, a_1), [a_1, a_2), ..., [a_{q-1}, a_q) ("character vector")}
+\eqn{\left[ a_0, a_1 \right), \left[ a_1,
+a_2 \right), ..., \left[ a_{q-1}, a_q \right)} (class "character")}
 
-\item{x}{Object of class "discSurvLifeTable"("class discSurvLifeTable")}
+\item{censInterval}{Assumption about when censoring takes places within an interval
+on the continuous time scale (class "character"). 
+Possible values are "start", "middle", "end". Default is "middle".}
 
-\item{\dots}{Additional arguments to the print function}
+\item{x}{estimated life table (class "discSurvLifeTable")}
+
+\item{firstRows}{Display the first number of specified rows (class "numeric").}
+
+\item{\dots}{Specification of additional arguments in function \code{\link[base]{print}}.}
 }
 \value{
 List containing an object of class "data.frame" with following
@@ -42,6 +55,11 @@ Estimated standard deviation of the estimated cumulative hazard function
 Constructs a life table and estimates discrete hazards, survival
 functions, discrete cumulative hazards and their standard errors without
 covariates.
+}
+\details{
+The assumption of censoring times within the given intervals of 
+argument "censInterval" estimate the hazard rate with value "start" 
+$d_t/(n_t-w_t)$, "middle" $d_t/(n_t-w_t/2)$ and "end" $d_t/n_t$
 }
 \examples{
 
@@ -73,11 +91,11 @@ main = "Life table estimated marginal discrete hazards")
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
-\insertRef{lawlessLifetime}{discSurv}
+\insertRef{lawlessLifetime}{discSurv} \cr\cr
+\insertRef{tutzModelDisc}{discSurv}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 
 Matthias Schmid \email{matthias.schmid@imbie.uni-bonn.de}
 }

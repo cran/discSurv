@@ -3,9 +3,9 @@
 \docType{data}
 \name{unempMultiSpell}
 \alias{unempMultiSpell}
-\title{Multiple Spell employment data}
+\title{Multiple Spell Employment Data}
 \source{
-\href{https://www.nlsinfo.org/content/cohorts/NLSY97}{National Longitudinal Survey of Youth}
+\href{https://www.nlsinfo.org/content/cohorts/nlsy97}{National Longitudinal Survey of Youth}
 }
 \usage{
 data(unempMultiSpell)

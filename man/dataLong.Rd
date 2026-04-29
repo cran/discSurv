@@ -15,39 +15,38 @@ dataLong(
 )
 }
 \arguments{
-\item{dataShort}{Original data in short format ("class data.frame").}
+\item{dataShort}{Original data in short format (class "data.frame"). Descriptions
+of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
 \item{timeColumn}{Character giving the column name of the observed times. It
-is required that the observed times are discrete ("integer vector").}
+is required that the observed times are discrete (class "integer").}
 
-\item{eventColumn}{Column name of the event indicator ("character vector").
+\item{eventColumn}{Column name of the event indicator (class "character").
 It is required that this is a binary variable with 1=="event" and
 0=="censored".}
 
-\item{timeAsFactor}{Should the time intervals be coded as factor ("logical vector")? 
-Default is FALSE. In the default settings the column is treated as quantitative variable ("numeric vector").}
+\item{timeAsFactor}{Should the time intervals be coded as factor (class "logical")? 
+Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").}
 
 \item{remLastInt}{Should the last theoretical interval be removed in long
-format ("logical vector")? Default setting (FALSE) is no deletion. This is only important, if the short format
-data includes the last theoretic interval [a_q, Inf). There are only events
+format (class "logical")? Default setting (FALSE) is no deletion. This is only important, if the short format
+data includes the last theoretic interval \eqn{\left[ a_q, \infty \right)}. There are only events
 in the last theoretic interval, so the discrete hazard is always one and these
 observations have to be excluded for estimation.}
 
 \item{aggTimeFormat}{Instead of the usual long format, should every
-observation have all time intervals ("logical vector")? Default is standard
+observation have all time intervals (class "logical")? Default is standard
 long format (FALSE). In the case of nonlinear risk score models, the time effect has
 to be integrated out before these can be applied to the C-index.}
 
-\item{lastTheoInt}{Gives the number of the last theoretic interval ("integer vector"). 
+\item{lastTheoInt}{Gives the number of the last theoretic interval (class "integer"). 
 Only used, if argument \emph{aggTimeFormat} is set to TRUE.}
 }
 \value{
 Original data.frame with three additional columns: \itemize{ \item
-{obj} Index of persons as integer vector \item {timeInt} Index of time
-intervals (factor) \item {y} Response in long format as binary vector.
-1=="event happens in period timeInt" and zero otherwise. 
-If argument \emph{responseAsFactor} is set to TRUE, then responses will be coded as factor 
-in one column.}
+{obj} Index of persons as class "integer" \item {timeInt} Index of time
+intervals (class "numeric" or "factor") \item {y} Response in long format as binary vector.
+1=="event happens in period timeInt" and zero otherwise.}
 }
 \description{
 Transform data from short format into long format for discrete survival
@@ -61,6 +60,12 @@ to discrete intervals using function \code{\link{contToDisc}}. If the data
 set has time varying covariates the function \code{\link{dataLongTimeDep}}
 should be used instead. In the case of competing risks and no time varying
 covariates see function \code{\link{dataLongCompRisks}}.
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -166,8 +171,9 @@ MSE_covariates
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
 \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
+\insertRef{schmidHellinger}{discSurv} \cr\cr
+\insertRef{spuckFlexibleTree}{discSurv} \cr\cr
 \insertRef{thompsonTreatment}{discSurv}
 }
 \seealso{
@@ -175,7 +181,7 @@ MSE_covariates
 \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 
 Matthias Schmid \email{matthias.schmid@imbie.uni-bonn.de}
 }

@@ -2,22 +2,32 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{dataCensoring}
 \alias{dataCensoring}
-\title{Data Censoring Transformation for short formats}
+\title{Data Censoring Transformation}
 \usage{
-dataCensoring(dataShort, eventColumns, timeColumn, shortFormat = TRUE)
+dataCensoring(
+  dataShort,
+  eventColumns,
+  eventColumnsAsFactor = FALSE,
+  timeColumn,
+  shortFormat = TRUE
+)
 }
 \arguments{
-\item{dataShort}{Original data set in short format ("class data.frame").}
+\item{dataShort}{Original data set in short format (class "data.frame").
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
-\item{eventColumns}{Name of event columns ("character vector"). The
+\item{eventColumns}{Name of event columns (class "character"). The
 event columns have to be in binary format. If the sum of all events equals
 zero in a row, then this observation is interpreted as censored.}
 
-\item{timeColumn}{Name of column with discrete time intervals ("character vector").}
+\item{eventColumnsAsFactor}{Should the argument \emph{eventColumns} be interpreted
+as column name of a factor variable (class "logical")? Default is FALSE.}
+
+\item{timeColumn}{Name of column with discrete time intervals (class "character").}
 
 \item{shortFormat}{Is the supplied data set \emph{dataShort} not preprocessed 
-with function dataLong() ("logical vector")? Default is TRUE. If shortFormat=FALSE 
-then it is assumed that the data set was augmented with function dataLong().}
+with function \code{\link{dataLong}} (class "logical")? Default is TRUE. If shortFormat=FALSE 
+then it is assumed that the data set was augmented with function \code{\link{dataLong}}.}
 }
 \value{
 Original data set as argument \emph{dataShort}, but with added censoring
@@ -31,6 +41,12 @@ generated variable "yCens", the discrete censoring process can be analyzed
 instead of the discrete survival process. In discrete survival analysis this 
 information is used to constructs weights for predictive evaluation measures. 
 It is applicable in single event survival analysis.
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -74,9 +90,9 @@ tail(CostMonthsCensor [CostMonthsCensor$obj==3, ], 10)
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
 \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
-\insertRef{thompsonTreatment}{discSurv}
+\insertRef{thompsonTreatment}{discSurv} \cr\cr
+\insertRef{tutzModelDisc}{discSurv}
 }
 \seealso{
 \code{\link{contToDisc}},
@@ -84,6 +100,6 @@ tail(CostMonthsCensor [CostMonthsCensor$obj==3, ], 10)
 \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

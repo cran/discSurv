@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{dataLongMultiSpell}
 \alias{dataLongMultiSpell}
-\title{Data long transformation for multi spell analysis}
+\title{Data Long Transformation For Multi Spell Analysis}
 \usage{
 dataLongMultiSpell(
   dataSemiLong,
@@ -14,30 +14,31 @@ dataLongMultiSpell(
 )
 }
 \arguments{
-\item{dataSemiLong}{Original data in semi-long format ("class data.frame").}
+\item{dataSemiLong}{Original data in semi-long format (class "data.frame").
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
 \item{timeColumn}{Character giving the column name of the observed times. It
-is required that the observed times are discrete ("character vector").}
+is required that the observed times are discrete (class "character").}
 
-\item{eventColumn}{Column name of the event status ("character vector"). The
+\item{eventColumn}{Column name of the event status (class "character"). The
 events can take multiple values on a discrete scale (0, 1, 2, ...) and
-repetition of events is allowed (integer vector or class factor). 
+repetition of events is allowed (class "integer" or "factor"). 
 It is assumed that the number zero corresponds to censoring and all number > 0 
 represent the observed states between transitions.}
 
 \item{idColumn}{Name of column of identification number of persons as
-character("character vector").}
+character (class "character").}
 
-\item{timeAsFactor}{Should the time intervals be coded as factor ("logical vector")? Default is FALSE. 
-In the default settings the discrete time intervals are treated as quantitative ("numeric vector").}
+\item{timeAsFactor}{Should the time intervals be coded as factor (class "logical")? Default is FALSE. 
+In the default settings the discrete time intervals are treated as quantitative (class "numeric").}
 
-\item{spellAsFactor}{Should the spells be coded as factor ("logical vector")? Default is
+\item{spellAsFactor}{Should the spells be coded as factor (class "logical")? Default is
 not to use factor. If the argument is false, the column is coded as numeric.}
 }
 \value{
 Original data.frame with three additional columns: \itemize{ \item
-{obj} Index of persons as integer vector \item {timeInt} Index of time
-intervals (factor or integer vector) \item {spell} The spell gives the actual 
+{obj} Index of persons as class "integer" \item {timeInt} Index of time
+intervals (class "factor" or "integer") \item {spell} The spell gives the actual 
 state of each individual within a given discrete interval.
 \item {e0} Response transition in long format as binary vector. Column \emph{e0} represents censoring. 
 If \emph{e0} is coded one in the in the last observed time interval \emph{timeInt} of a person, 
@@ -65,6 +66,11 @@ The starting state of each individual is assumed to given with time interval
 equals zero. For example in an illness-death model with three states ("healthy", "illness", "death")
 if an individual was healthy at the beginning of the study this has to be encoded with
 discrete time interval set to zero and event state "healthy".
+}
+\note{
+Arguments to this function have to be specified in the required formats. 
+Other objects are not supported. For example a common mistake is the usage of 
+tibble data formats, that are not of class "data.frame".
 }
 \examples{
 
@@ -128,6 +134,6 @@ summary(cRm)
 \code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

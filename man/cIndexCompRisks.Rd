@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvEvaluationCR.R
 \name{cIndexCompRisks}
 \alias{cIndexCompRisks}
-\title{Discrete concordance index for competing risks}
+\title{Discrete Concordance Index For Competing Risks}
 \usage{
 cIndexCompRisks(markers, testTime, testEvents, trainTime, trainEvents)
 }
@@ -10,25 +10,25 @@ cIndexCompRisks(markers, testTime, testEvents, trainTime, trainEvents)
 \item{markers}{Predictions on the test data with model fitted on training data ("numeric matrix").
 Predictions are stored in the rows and the number of columns equal to the number of events.}
 
-\item{testTime}{New time intervals in the test data ("integer vector").}
+\item{testTime}{New time intervals in the test data (class "integer").}
 
 \item{testEvents}{New event indicators (0 or 1) in the test data ("binary matrix"). Number of columns are
 equal to the number of events.}
 
-\item{trainTime}{Time intervals in the training data ("integer vector").}
+\item{trainTime}{Time intervals in the training data (class "integer").}
 
 \item{trainEvents}{Event indicators (0 or 1) in the training data ("binary matrix"). Number of columns are
 equal to the number of events.}
 }
 \value{
-Value of discrete concordance index between zero and one ("numeric vector").
+Value of discrete concordance index between zero and one (class "numeric").
 }
 \description{
 Estimates the discrete concordance index in the case of competing risks.
 }
 \note{
 It is assumed that all time points up to the last observed interval
-[a_{q-1}, a_q) are available.
+\eqn{\left[ a_{q-1}, a_q \right)} are available.
 }
 \examples{
 
@@ -73,7 +73,7 @@ trainEvents = UnempDurSubsetTrain[, c("censor1", "censor4")])
 \code{\link{cIndex}}
 }
 \author{
-Moritz Berger \email{moritz.berger@imbie.uni-bonn.de} \cr \url{https://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
+Moritz Berger \email{moritz.berger@zi-mannheim.de}
 }
 \keyword{competing_risks}
 \keyword{discrete_survival}

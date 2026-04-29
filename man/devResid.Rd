@@ -7,17 +7,17 @@
 devResid(dataLong, hazards)
 }
 \arguments{
-\item{dataLong}{Original data in long format ("class data.frame").
+\item{dataLong}{Original data in long format (class "data.frame").
 The correct format can be specified with data preparation, see e. g.
 \code{\link{dataLong}}.}
 
-\item{hazards}{Estimated discrete hazards of the data in long format("numeric vector"). Discrete
+\item{hazards}{Estimated discrete hazards of the data in long format (class "numeric"). Discrete
 discrete hazards are probabilities and therefore restricted to the interval [0,
 1].}
 }
 \value{
 \itemize{ \item{Output} List with objects: \itemize{ \item{DevResid}
-Square root of deviance residuals as numeric vector.  } \item{Input} A list
+Square root of deviance residuals as class "numeric".  } \item{Input} A list
 of given argument input values (saved for reference) }
 }
 \description{
@@ -56,13 +56,13 @@ curve(tempFunc, xlim = c(-10, 10), add = TRUE, col = "red")
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
-\insertRef{tutzRegCat}{discSurv}
+\insertRef{tutzRegCat}{discSurv} \cr\cr
+\insertRef{tutzModelDisc}{discSurv}
 }
 \seealso{
 \code{\link{adjDevResid}}, \code{\link{predErrCurve}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{survival}

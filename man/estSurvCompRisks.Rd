@@ -2,29 +2,31 @@
 % Please edit documentation in R/DiscSurvEstimationCR.R
 \name{estSurvCompRisks}
 \alias{estSurvCompRisks}
-\title{Estimated Survival Function for Competing Risks}
+\title{Survival Function For Competing Risks}
 \usage{
 estSurvCompRisks(hazards)
 }
 \arguments{
-\item{hazards}{Estimated discrete hazards ("numeric matrix"). 
-Discrete hazards of each time interval are stored in the rows and the number of columns equal to the number of events.}
+\item{hazards}{Estimated discrete hazards (numeric class c("matrix", "array")). 
+Discrete hazards of each time interval are stored in the rows and the number 
+of columns equal to the number of events.}
 }
 \value{
-Estimated survival probabilities ("numeric vector")
+Estimated all cause survival probabilities (class "numeric")
 }
 \description{
-Computes the survival function S(T>t|x) based on estimated hazards of a competing risks model.
-The discrete hazards may or may not depend on covariates. The covariates have to
-be equal across all estimated hazards. Therefore the given discrete hazards
-should only vary over time.
+Computes the overall survival function S(T>t|x) for all causes based on 
+estimated hazards of a competing risks model. The discrete hazards may or 
+may not depend on covariates. The covariates have to be equal across all 
+estimated hazards. Therefore the given discrete hazards should only vary 
+over time.
 }
 \details{
-The argument \emph{hazards} must be given for all intervals [a_0, a_1), [a_1,
-a_2), ..., [a_{q-1}, a_q), [a_q, Inf).
+The argument \emph{hazards} must be given for all intervals \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+a_2 \right), ..., \left[ a_{q-1}, a_q \right), \left[ a_q, \infty \right)}.
 }
 \note{
-It is assumed that all time points up to the last interval [a_q, Inf)
+It is assumed that all time points up to the last interval \eqn{\left[ a_q, \infty \right)}
 are available. If not already present, these can be added manually.
 }
 \examples{
@@ -59,7 +61,7 @@ SurvivalFuncCondX
 \code{\link{estSurv}}
 }
 \author{
-Moritz Berger \email{moritz.berger@imbie.uni-bonn.de} \cr \url{https://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
+Moritz Berger \email{moritz.berger@zi-mannheim.de}
 }
 \keyword{competing_risks}
 \keyword{discrete_survival}

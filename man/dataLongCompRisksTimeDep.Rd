@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{dataLongCompRisksTimeDep}
 \alias{dataLongCompRisksTimeDep}
-\title{Data Long Competing Risks Time Dependent Covariates Transformation}
+\title{Data Long Time Dependent Covariates Transformation For Competing Risks}
 \usage{
 dataLongCompRisksTimeDep(
   dataSemiLong,
@@ -15,13 +15,14 @@ dataLongCompRisksTimeDep(
 )
 }
 \arguments{
-\item{dataSemiLong}{Original data in semi-long format ("class data.frame").}
+\item{dataSemiLong}{Original data in semi-long format (class "data.frame").
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
-\item{timeColumn}{Character giving the column name of the observed times("logical vector"). It
-is required that the observed times are discrete ("integer vector").}
+\item{timeColumn}{Character giving the column name of the observed times (class "logical"). It
+is required that the observed times are discrete (class "integer").}
 
 \item{eventColumns}{Character vector giving the column names of the event
-indicators (excluding censoring column)("character vector"). It is required that all events are
+indicators without censoring column (class "character"). It is required that all events are
 binary encoded. If the sum of all event indicators is zero, then this is
 interpreted as a censored observation. Alternatively a column name of a
 factor representing competing events can be given. In this case the argument
@@ -29,16 +30,16 @@ factor representing competing events can be given. In this case the argument
 represent censoring.}
 
 \item{eventColumnsAsFactor}{Should the argument eventColumns be intepreted
-as column name of a factor variable ("logical vector")? Default is FALSE.}
+as column name of a factor variable (class "logical")? Default is FALSE.}
 
 \item{idColumn}{Name of column of identification number of persons as
-character("character vector").}
+character (class "character").}
 
-\item{timeAsFactor}{Should the time intervals be coded as factor ("logical vector")? Default is
+\item{timeAsFactor}{Should the time intervals be coded as factor (class "logical")? Default is
 FALSE. In the default settings the discrete time intervals 
-are treated as quantitative ("numeric vector").}
+are treated as quantitative (class "numeric").}
 
-\item{responseAsFactor}{Should the response columns be given as factor ("logical vector")? 
+\item{responseAsFactor}{Should the response columns be given as factor (class "logical")? 
 Default is FALSE.}
 }
 \value{
@@ -70,6 +71,12 @@ information is to use the stop time. Start time does not matter, because all dis
 included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 data set \emph{dataSemiLong} contains all repeated measurements of each cluster in semi-long format (e. g. persons). 
 For further information see example \emph{Start-stop notation}.
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -135,6 +142,6 @@ head(pbcseq_mod_long)
 \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

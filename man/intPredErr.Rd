@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvEvaluation.R
 \name{intPredErr}
 \alias{intPredErr}
-\title{Integrated prediction error}
+\title{Integrated Prediction Error}
 \usage{
 intPredErr(
   hazards,
@@ -10,35 +10,35 @@ intPredErr(
   testEvent,
   trainTime,
   trainEvent,
-  testDataLong,
+  testObjLong,
   tmax = NULL
 )
 }
 \arguments{
-\item{hazards}{Predicted discrete hazards in the test data ("numeric vector").}
+\item{hazards}{Predicted discrete hazards in the test data (class "numeric").}
 
 \item{testTime}{Discrete time intervals in short format of the test set
-("integer vector").}
+(class "integer").}
 
-\item{testEvent}{Events in short format in the test set ("binary vector").}
+\item{testEvent}{Events in short format in the test set (binary vector).}
 
 \item{trainTime}{Discrete time intervals in short format of the
-training data set ("integer vector").}
+training data set (class "integer").}
 
-\item{trainEvent}{Events in short format in the training set ("binary
-vector").}
+\item{trainEvent}{Events in short format in the training set (binary
+vector).}
 
-\item{testDataLong}{Test data in long format("class data.frame"). The discrete survival function is
-calculated based on the predicted hazards. It is assumed that the data was
-preprocessed with a function with prefix "dataLong", see e. g.
-\code{\link{dataLong}}, \code{\link{dataLongTimeDep}}.}
+\item{testObjLong}{Independent observation identification numbers of 
+test data in long format (integer vector). 
+For example in medicine, this would be patient IDs. 
+Each patient should have a unique identifier.}
 
 \item{tmax}{Gives the maximum time interval for which prediction errors are
-calculated ("integer vector"). It must be smaller than the maximum observed time in the
+calculated (class "integer"). It must be smaller than the maximum observed time in the
 training data of the object produced by function. The default setting NULL means, that all observed intervals are used.}
 }
 \value{
-Integrated prediction error ("numeric vector").
+Integrated prediction error (class "numeric").
 }
 \description{
 Computes the integrated prediction error curve for discrete survival models.
@@ -93,17 +93,17 @@ testPredHaz <- predict(gamFit, newdata = LongTest, type = "response")
 intPredErr(hazards = testPredHaz, 
 testTime = TestCancer$timeDisc, testEvent = TestCancer$status, 
 trainTime = TrainCancer$timeDisc, trainEvent = TrainCancer$status, 
-testDataLong = LongTest)
+testObjLong = LongTest$obj)
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
-\insertRef{gneitingPropScore}{discSurv}
+\insertRef{gneitingPropScore}{discSurv} \cr\cr
+\insertRef{tutzModelDisc}{discSurv}
 }
 \seealso{
 \code{\link{predErrCurve}}, \code{\link[stats]{aggregate}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{survival}

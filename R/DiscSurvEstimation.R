@@ -1,32 +1,42 @@
-########################################
-# GEE model for discrete competing risks
+#################################
+# Estimation of regression models
 
-#' GEE model for discrete competing risks
+#' Discrete Survival Basic Regression Model Fitting
 #' 
-#' Estimates generalized estimation equation model for each competing event separately. 
-#' Dependence within person IDs is accounted for by assuming a working covariance structure.
+#' Wrapper for estimation of discrete survival general linear model. Several preprocessing
+#' options such as time-dependent covariates are available.
 #' 
-#' @param datShort Original data set in short format with each row corresponding to one independent 
-#' observation("class data.frame").
-#' @param dataTransform Specification of the data transformation function from short to long format("character vector"). 
-#' There are two available options: Without time dependent covariates ("dataLongCompRisks") and with 
-#' time dependent covariates ("dataLongCompRisksTimeDep"). The default is set to the former.
-#' @param corstr Assumption of correlation structure ("character vector"). The following are 
-#' permitted: '"independence"', '"exchangeable"', '"ar1"', '"unstructured"' and '"userdefined".
-#' @param formulaVariable Specifies the right hand side of the regression formula ("class formula").
+#' @param dataShort Original data set in short format with each row corresponding to one independent 
+#' observation (class "data.frame").
+#' @param dataTransform Specification of the data transformation function from short to long format (class "character"). 
+#' There are two available options: Without time dependent covariates ("dataLong") and with 
+#' time dependent covariates ("dataLongTimeDep"). The default is set to the former.
+#' @param formulaVariable Specifies the right hand side of the regression formula (class "formula").
 #' The default is to use the discrete time variable, which corresponds to a covariate free hazard. 
 #' It is recommended to always include the discrete time variable "timeInt".
-#' @param \dots Additional arguments to data transformation (compRisksGEE) or prediction function (predict).
-#' Preprocessing function argument responseAsFactor has to be set to FALSE (Default).
-#' @return Returns an object of class "geeglm".
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param timeColumn Character giving the column name of the observed times. 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character"). 
+#' It is required that this is a binary variable with 1=="event" and 0=="censored".
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' Default is set to use function \code{\link{dataLong}}, that does not need this argument.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
+#' @param family Specifies the assumption about the response distribution and the link function. 
+#' Default value is the discrete survival continuation ratio model with logit-link 
+#' (for comparison see \code{\link[stats]{family}}).
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @param \dots Specification of additional arguments in function \code{\link[stats]{glm}}.
+#' @return Returns an object of class c("glm", "lm").
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @details Variables in argument \emph{formulaVariable} need to be separated by "+ ". 
 #' For example if the two variables \emph{timeInt} and \emph{X1} should be included the formula would be
 #' "~ timeInt + X1". The variable \emph{timeInt} is constructed before estimation of the model.
-#' @seealso \code{\link{covarGEE}}, \code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisksTimeDep}}, 
-#' \code{\link[geepack]{geeglm}}
+#' @note Model is rescaled to exclude intercepts.
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, \code{\link[stats]{glm}}
 #' @references 
-#' \insertRef{minjungDiscComp}{discSurv}
+#' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -37,222 +47,91 @@
 #' # Select subsample
 #' SubUnempDur <- UnempDur [1:100, ]
 #' 
-#' # Estimate GEE models for all events
-#' estGEE <- compRisksGEE(datShort = SubUnempDur, dataTransform = "dataLongCompRisks", 
-#' corstr = "independence", formulaVariable =~ timeInt + age + ui + logwage * ui, 
-#' eventColumns = c("censor1", "censor2", "censor3", "censor4"), timeColumn = "spell")
-#' names(estGEE)
-#' estGEE[[1]]
+#' # Estimate discrete survival continuation ratio model
+#' estRegModel <- estReg(dataShort = SubUnempDur, dataTransform = "dataLong", 
+#' formulaVariable =~ timeInt + age + ui + logwage * ui, 
+#' eventColumn = "censor1", timeColumn = "spell")
+#' summary(estRegModel)
 #' 
 #' # Predictions
-#' SubUnempDurLong <- dataLongCompRisks(dataShort = SubUnempDur, 
-#' eventColumns = c("censor1", "censor2", "censor3", "censor4"), timeColumn = "spell")
-#' preds <- predict(estGEE, newdata = SubUnempDurLong)
+#' SubUnempDurLong <- dataLong(dataShort = SubUnempDur, 
+#' eventColumn = "censor1", timeColumn = "spell", timeAsFactor=TRUE)
+#' preds <- predict(estRegModel, newdata = SubUnempDurLong)
 #' head(preds)
 #' 
-#' @export compRisksGEE
-compRisksGEE <- function(datShort, dataTransform = "dataLongCompRisks", corstr = "independence", 
-                             formulaVariable =~ timeInt, ... ){
-
+#' @export estReg
+estReg <- function(dataShort, dataTransform = "dataLong", 
+                   formulaVariable =~ timeInt, timeColumn, eventColumn,
+                   idColumn=NULL, timeAsFactor=TRUE, family=stats::binomial, 
+                   storeAugData=TRUE, ... ){
+  
   # Data transformation
-  if(dataTransform=="dataLongCompRisks"){
-    datLong <- dataLongCompRisks(dataShort = datShort, responseAsFactor=FALSE, ... )
+  if(dataTransform=="dataLong"){
+    datLong <- dataLong(dataShort = dataShort, 
+                        timeColumn=timeColumn, eventColumn=eventColumn,
+                        timeAsFactor=timeAsFactor)
   }
-  if(dataTransform == "dataLongCompRisksTimeDep"){
-    datLong <- dataLongCompRisksTimeDep(dataSemiLong = datShort, responseAsFactor = FALSE, ... )
+  if(dataTransform == "dataLongTimeDep"){
+    datLong <- dataLongTimeDep(dataSemiLong = dataShort, 
+                               timeColumn=timeColumn, eventColumn=eventColumn,
+                               idColumn=idColumn, timeAsFactor=timeAsFactor)
   }
-
+  
   # Construct formula
-  eventColumns <- grep("e[0-9]+", names(datLong), value = TRUE)
-  # Delete censoring column
-  eventColumns <- eventColumns[-which(eventColumns == "e0")]
-  eventColumns_length <- length(eventColumns)
-  constructFormula <- sapply(1:eventColumns_length, 
-          function(x) formula(paste(paste(eventColumns[x], collapse = ","), 
-          "~", paste(attr(terms(formulaVariable),"term.labels"), collapse=" + "), sep = " ")))
-
-  # Fit GEE
-  RES <- vector(mode = "list", length = eventColumns_length)
-  names(RES) <- paste(eventColumns)
-  for(k in 1:eventColumns_length){
-    RES[[k]] <-  geeglm(formula = constructFormula[[k]], family = binomial, data = datLong, 
-                        corstr = corstr, id = datLong$obj)
+  constructFormula <- formula(paste("y ~ 0 +", 
+                                    paste(attr(terms(formulaVariable),"term.labels"), 
+                                          collapse=" + "), sep = " "))
+  
+  # Fit glm
+  RES <- glm(formula = constructFormula, family = family, data = datLong, ...)
+  if(storeAugData){
+    attr(RES, "augData") <- datLong
   }
-  class(RES) <- "dCRGEE"
   return(RES)
 }
 
-###############################################################################
-
-#' @rdname compRisksGEE
-#' @param object Discrete time competing risks GEE model prediction model ("class dCRGEE").
-# #' @author Thomas Welchowski
-#' @param newdata ("class data.set") New data set to be used for prediction (class data.frame).
-#' @keywords survival
-#' @method predict dCRGEE
-#' @export
-predict.dCRGEE <- function (object, newdata, ...) {
-
-  predMat <- matrix(NA, nrow = dim(newdata)[1], ncol = length(object))
-  for(k in 1:length(object)){
-    
-    predMat[, k] <- predict(object[[k]], newdata=newdata, type = "response", ...)
-    
-  }
-  dimnames(predMat)[[2]] <- names(object)
-  return(predMat)
-}
-
-################################################################################
-# Internal GEE functions
-
-#' @rdname compRisksGEE
-#' @param k Competing cause k ("integer vector")
-#' @param i Cluster number i ("integer vector"), e. g. patients or hospitals
-#' @param l Discrete time interval l ("integer vector")
-#' @param modelEst Discrete time competing risks GEE model prediction model ("class dCRGEE").
-# #' @author Thomas Welchowski
-#' @keywords survival
-#' @noRd
-gradientLogLikGEE <- function(k, i, l, modelEst){
-  
-  currentModel <- modelEst[[k]]
-  
-  exp_eta <- exp(currentModel$linear.predictors[, 1])
-  modelMat <- model.matrix(currentModel$formula, currentModel$model)
-  dimModelMat <- dim(modelMat)
-  
-  gradAllObs <- matrix(NA, nrow=dimModelMat[1], ncol=dimModelMat[2])
-  for( j in 1:dim(modelMat)[2] ){
-    
-    varInterest <- modelMat[, j]
-    
-    gradAllObs[, j] <- currentModel$y * varInterest / ( 1 + exp_eta ) - 
-      (1-currentModel$y) * varInterest * exp_eta / ( 1 + exp_eta )
-    
-    
-  }
-  
-  dimnames(gradAllObs)[[2]] <- dimnames(modelMat)[[2]]
-  gradAllObsSub <- gradAllObs[currentModel$data$obj==i & currentModel$data$timeInt==l, ]
-  
-  gradAllObsSub
-}
-
-#' @rdname compRisksGEE
-#' @param k Competing event k ("integer vector")
-#' @param i Cluster number i ("integer vector"), e. g. patients or hospitals
-#' @param modelEst Discrete time competing risks GEE model prediction model ("class dCRGEE").
-# #' @author Thomas Welchowski
-#' @keywords survival
-#' @noRd
-U_k_i <- function(k, i, modelEst){
-  
-  currentModel <- modelEst[[k]]
-  modelMat <- model.matrix(currentModel$formula, currentModel$model)
-  n_i <- max(currentModel$data[currentModel$data$obj==i, "timeInt"])
-  rowSums(sapply(1:n_i, function(m) gradientLogLikGEE(k=k, i=i, l=m, modelEst=modelEst)))
-  
-}
-
-#' @rdname compRisksGEE
-#' @param k Competing event k ("integer vector")
-#' @param i Cluster number i ("integer vector"), e. g. patients or hospitals
-#' @param l Discrete time interval l ("integer vector")
-#' @param modelEst Discrete time competing risks GEE model prediction model ("class dCRGEE").
-# #' @author Thomas Welchowski
-#' @keywords survival
-#' @noRd
-hessianLogitLikGEE <- function(k, i, l, modelEst){
-  
-  currentModel <- modelEst[[k]]
-  
-  exp_eta <- exp(currentModel$linear.predictors[, 1])
-  modelMat <- model.matrix(currentModel$formula, currentModel$model)
-  dimModelMat <- dim(modelMat)
-  
-  restrictObs <- currentModel$data$obj==i & currentModel$data$timeInt==l
-  hessMat <- matrix(NA, nrow=dimModelMat[2], ncol=dimModelMat[2])
-  for( j in 1:dim(modelMat)[2] ){
-    for( m in 1:dim(modelMat)[2] ){
-      
-      varInterest1 <- modelMat[restrictObs, j]
-      varInterest2 <- modelMat[restrictObs, m]
-      
-      hessMat[m, j] <- - varInterest1 * varInterest2 * exp_eta[restrictObs] / 
-        ( 1 + exp_eta[restrictObs] )^2
-      
-    }
-  }
-  
-  dimnames(hessMat)[[1]] <- dimnames(modelMat)[[2]]
-  dimnames(hessMat)[[2]] <- dimnames(modelMat)[[2]]
-  hessMat
-  
-}
-
-#' @rdname compRisksGEE
-#' @param k Competing event k ("integer vector")
-#' @param modelEst Discrete time competing risks GEE model prediction model ("class dCRGEE").
-# #' @author Thomas Welchowski
-#' @keywords survival
-#' @noRd
-H_k <- function(k, modelEst){
-  
-  currentModel <- modelEst[[k]]
-  modelMat <- model.matrix(currentModel$formula, currentModel$model)
-  nObs <- max(currentModel$data$obj)
-
-  matListSumObs <- vector("list", nObs)
-  for( u in 1:nObs ){
-    
-    n_i <- max(currentModel$data[currentModel$data$obj==u, "timeInt"])
-    matListSum <- vector("list", n_i)
-    for( v in 1:n_i ){
-      
-      if(v==1){
-        
-        matListSum[[v]] <- hessianLogitLikGEE(k=k, i=u, l=v, modelEst=modelEst)
-        
-      } else{
-        
-        matListSum[[v]] <- matListSum[[v-1]] + hessianLogitLikGEE(k=k, i=u, l=v, modelEst=modelEst)
-        
-      }
-      
-    }
-    
-    if(u==1){
-      
-      matListSumObs[[u]] <- matListSum[[n_i]]
-      
-    } else{
-      
-      matListSumObs[[u]] <- matListSumObs[[u-1]] + matListSum[[n_i]]
-      
-    }
-    
-    
-    
-  }
-  
-  - matListSumObs[[nObs]] / nObs
-  
-}
-
-#########################################################
-# Common covariance of parameter estimates between events
-
-#' GEE covariance of all events for discrete competing risks
+#' Discrete Survival Additive Regression Model Fitting
 #' 
-#' @description Estimates covariance of estimated parameters of all competing events generalized estimation equation models using sandwich approach.
-#' @param modelEst Discrete time competing risks GEE model prediction model ("class dCRGEE").
-#' @return Returns symmetric matrix of rows and columns dimension "number of competing risks" * "number of regression parameters" ("numeric matrix").
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @seealso \code{\link{compRisksGEE}}, \code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisksTimeDep}}, 
-#' \code{\link[geepack]{geeglm}}
+#' Wrapper for estimation of discrete survival generalized additive models. Several preprocessing
+#' options such as time-dependent covariates are available.
+#' 
+#' @param dataShort Original data set in short format with each row corresponding to one independent 
+#' observation (class "data.frame").
+#' @param dataTransform Specification of the data transformation function from short to long format (class "character"). 
+#' There are two available options: Without time dependent covariates ("dataLong") and with 
+#' time dependent covariates ("dataLongTimeDep"). The default is set to the former.
+#' @param formulaVariable Specifies the right hand side of the regression formula (class "formula").
+#' The default is to use the discrete time variable, which corresponds to a covariate free hazard. 
+#' It is recommended to always include the discrete time variable "timeInt".
+#' @param timeColumn Character giving the column name of the observed times. 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character"). 
+#' It is required that this is a binary variable with 1=="event" and 0=="censored".
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' Default is set to use function \code{\link{dataLong}}, that does not need this argument.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
+#' @param family Specifies the assumption about the response distribution and the link function. 
+#' Default value is the discrete survival continuation ratio model with logit-link 
+#' (for comparison see \code{\link[stats]{family}}).
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @param \dots Specification of additional arguments in function \code{\link[mgcv]{gam}}.
+#' @return Returns an object of class "gam".
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @details Variables in argument \emph{formulaVariable} need to be separated by "+ ". 
+#' For example if the two variables \emph{timeInt} and \emph{X1} should be included as smooth functions
+#' the formula would be "~ s(timeInt) + s(X1)". The variable \emph{timeInt} is constructed before estimation of the model.
+#' @note Splines can also be used to include heterogeneity of mixed models with
+#' penalized fixed effects. An advantage of this approach is that
+#' one does not have to assume a specific distribution for the random effects.
+#' 
+#' Model is rescaled to exclude the intercept.
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, 
+#' \code{\link[mgcv]{gam}}, \code{\link{estRegFrailty}}
 #' @references 
-#' \insertRef{minjungDiscComp}{discSurv}
+#' \insertRef{bergerTutorial}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -261,97 +140,85 @@ H_k <- function(k, modelEst){
 #' data(UnempDur)
 #' 
 #' # Select subsample
-#' SubUnempDur <- UnempDur [1:100, ]
+#' SubUnempDur <- UnempDur[1:100, ]
 #' 
-#' # Estimate GEE models for all events
-#' estGEE <- compRisksGEE(datShort = SubUnempDur, dataTransform = "dataLongCompRisks", 
-#' corstr = "independence", formulaVariable =~ timeInt + age + ui + logwage * ui, 
-#' eventColumns = c("censor1", "censor2", "censor3", "censor4"), timeColumn = "spell")
+#' # Estimate discrete survival continuation ratio model
+#' estRegSmoothModel <- estRegSmooth(dataShort = SubUnempDur, dataTransform = "dataLong", 
+#' formulaVariable =~ s(timeInt) + s(age) + ui + logwage * ui, 
+#' eventColumn = "censor1", timeColumn = "spell")
+#' summary(estRegSmoothModel)
 #' 
-#' \dontrun{
-#' # Estimate covariance matrix of estimated parameters and competing events
-#' estCovar <- covarGEE(modelEst=estGEE)
-#' estCovar
+#' # Estimated smooth functions
+#' plot(estRegSmoothModel)
 #' 
-#' # Covariances of estimated parameters of one event equal the diagonal blocks
-#' lengthParameters <- length(estGEE[[1]]$coefficients)
-#' noCompEvents <- length(estGEE)
-#' meanAbsError <- rep(NA, noCompEvents)
-#' for( k in 1:noCompEvents ){
-#'   
-#'   relInd <- (1 + (k-1) * lengthParameters) : (k * lengthParameters)
-#'   meanAbsError[k] <- mean(abs(estCovar[relInd, relInd] - estGEE[[k]]$geese$vbeta))
-#'   
-#' }
-#' mean(meanAbsError) 
-#' # -> Covariance estimates within each event are equal to diagonal blocks in 
-#' # complete covariance matrix with very small differences due to numerical accuracy.
-#' }
-#' 
-#' @export covarGEE
-covarGEE <- function(modelEst){
+#' @export estRegSmooth
+estRegSmooth <- function(dataShort, dataTransform = "dataLong", 
+                   formulaVariable =~ s(timeInt), timeColumn, eventColumn,
+                   idColumn=NULL, timeAsFactor=FALSE,
+                   family=stats::binomial, storeAugData=TRUE, ... ){
   
-  # 1. Matrix A
-  nObs <- max(modelEst[[1]]$data$obj)
-  k_max <- length(modelEst)
-  pMax <- length(modelEst[[1]]$coefficients)
-  matA <- matrix(0, nrow=k_max*pMax, ncol=k_max*pMax)
-  for( k in 1:k_max ){
-    
-    tempMat <- H_k(k=k, modelEst=modelEst)
-    relInd <- ( 1 + (k-1) * pMax):(k * pMax)
-    matA[relInd, relInd] <- solve(tempMat)
-    
+  # Data transformation
+  if(dataTransform=="dataLong"){
+    datLong <- dataLong(dataShort = dataShort, 
+                        timeColumn=timeColumn, eventColumn=eventColumn,
+                        timeAsFactor=timeAsFactor)
+  }
+  if(dataTransform == "dataLongTimeDep"){
+    datLong <- dataLongTimeDep(dataSemiLong = dataShort, 
+                               timeColumn=timeColumn, eventColumn=eventColumn,
+                               idColumn=idColumn, timeAsFactor=timeAsFactor)
   }
   
-  # 2. Matrix B
-  matBsum <- matrix(0, nrow=k_max * pMax, ncol=k_max * pMax)
-  for( i in 1:nObs ){
-    
-    uVec <- rep(NA, k_max * pMax)
-    for( k in 1:k_max ){
-      
-      relInd <- ( 1 + (k-1) * pMax):(k * pMax)
-      uVec[relInd] <- U_k_i(k=k, i=i, modelEst=modelEst)
-      
-    }
-    
-    matBsum <- matBsum + outer(uVec, uVec)
-    
+  # Construct formula
+  constructFormula <- formula(paste("y ~ 0 +", 
+                                    paste(attr(terms(formulaVariable),"term.labels"), 
+                                          collapse=" + "), sep = " "))
+  
+  # Fit glm
+  RES <- mgcv::gam(formula = constructFormula, family = family, data = datLong,
+                   ...)
+  if(storeAugData){
+    attr(RES, "augData") <- datLong
   }
-  matB <- matBsum / nObs
-  
-  # 3. Output
-  finalMat <- matA %*% matB %*% matA / nObs
-  namesTemp <- c(sapply(1:k_max, function(x) paste(
-    names(modelEst)[[x]], "_", names(modelEst[[x]]$coefficients), sep="")))
-  dimnames(finalMat) <- list(namesTemp, namesTemp)
-  return(finalMat)
-  
+  return(RES)
 }
 
-###############################################################################
-
-#' Estimates Cumulative Incidence Function for Discrete Time Competing Risks Models
+#' Discrete Survival Tree Fitting
 #' 
-#' Estimates the cumulative incidence function of a discrete time competing risks model 
-#' given covariates P(T <= t, event = k | x). 
+#' Wrapper for estimation of discrete survival classification and regression tree. 
+#' Several preprocessing options such as time-dependent covariates are available.
 #' 
-#' @param hazards Estimated discrete hazard rates of all events ("numeric matrix"). 
-#' Each column represents one event. The first column is assumed to contain the censoring case 
-#' and the discrete hazards should only vary over time in each row. 
-#' @param eventFocus Column that represent the discrete hazards of the primary event ("integer vector").
-#' @return Returns cumulative incidence function of the primary event. 
-#' If argument \emph{nonparCI} is set to TRUE, then a list is returned: 
-#' The first element includes the cumulative incidence function. 
-#' The second list element contains the lower and the third list element the upper bound of
-#' the pointwise confidence intervals.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @details The covariates set is required to be constant across rows. 
-#' @seealso \code{\link{compRisksGEE}}, \code{\link{dataLongCompRisks}}, 
-#' \code{\link{dataLongCompRisksTimeDep}}, \code{\link[geepack]{geeglm}}, 
+#' @param dataShort Original data set in short format with each row corresponding to one independent 
+#' observation (class "data.frame").
+#' @param dataTransform Specification of the data transformation function from short to long format (class "character"). 
+#' There are two available options: Without time dependent covariates ("dataLong") and with 
+#' time dependent covariates ("dataLongTimeDep"). The default is set to the former.
+#' @param formulaVariable Specifies the right hand side of the regression formula (class "formula").
+#' The default is to use the discrete time variable, which corresponds to a covariate free hazard. 
+#' It is recommended to always include the discrete time variable "timeInt".
+#' @param timeColumn Character giving the column name of the observed times. 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character"). 
+#' It is required that this is a binary variable with 1=="event" and 0=="censored". 
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' Default is set to use function \code{\link{dataLong}}, that does not need this argument.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @param responseAsFactor Should the response be converted to factor? Default is TRUE. 
+#' Representation as factor is technically important for classification split rules such as
+#' Gini index. For details see \code{\link[rpart]{rpart}}.
+#' @param \dots Specification of additional arguments in function \code{\link[rpart]{rpart}}.
+#' @return Returns an object of class "rpart".
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @details Variables in argument \emph{formulaVariable} need to be separated by "+ ". 
+#' For example, if the two variables \emph{timeInt} and \emph{X1} should be included,
+#' the formula would be "~ timeInt + X1". The variable \emph{timeInt} is constructed before 
+#' estimation of the model.
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, \code{\link[rpart]{rpart}}
 #' @references 
-#' \insertRef{minjungDiscComp}{discSurv}
+#' \insertRef{schmidSurvivalTreeEpi}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -360,31 +227,224 @@ covarGEE <- function(modelEst){
 #' data(UnempDur)
 #' 
 #' # Select subsample
-#' SubUnempDur <- UnempDur [1:100, ]
+#' SubUnempDur <- UnempDur[1:100, ]
 #' 
-#' # Estimate GEE models for all events
-#' estGEE <- compRisksGEE(datShort = SubUnempDur, dataTransform = "dataLongCompRisks", 
-#' corstr = "independence", formulaVariable =~ timeInt + age + ui + logwage * ui, 
-#' eventColumns = c("censor1", "censor2", "censor3", "censor4"), timeColumn = "spell")
+#' # Estimate discrete survival tree
+#' estTreeModel <- estTree(dataShort = SubUnempDur, dataTransform = "dataLong", 
+#' formulaVariable =~ timeInt + age + ui + logwage + ui, 
+#' eventColumn = "censor1", timeColumn = "spell")
+#'
+#' # Graphical illustration of fitted tree
+#' rpart.plot::rpart.plot(estTreeModel)
 #' 
-#' # Estimate hazards of all events given the covariates of third person
-#' SubUnempDurLong <- dataLongCompRisks(dataShort = SubUnempDur, 
-#' eventColumns = c("censor1", "censor2", "censor3", "censor4"), timeColumn = "spell") 
-#' preds <- predict(estGEE, subset(SubUnempDurLong, obj == 3))
-#' 
-#' # Estimate cumulative incidence function
-#' cumInzGEE <- estCumInz(preds, eventFocus = 2)
-#' cumInzGEE
-#' 
-#' @export estCumInz
-estCumInz <- function(hazards, eventFocus){
+#' @export estTree
+estTree <- function(dataShort, dataTransform = "dataLong", 
+                    formulaVariable =~ timeInt, timeColumn, 
+                    eventColumn, idColumn=NULL, 
+                    timeAsFactor=FALSE, storeAugData=TRUE, 
+                    responseAsFactor=TRUE, 
+                    ... ){
   
-  # Estimate cumulative incidence function
-  allCauseHazard <- rowSums(hazards)
-  P_T_k <- hazards[, eventFocus] * c(1, estSurv(allCauseHazard)[1:(dim(hazards)[1] - 1)] )
-  cumInz1 <- cumsum(P_T_k)
-  names(cumInz1) <- paste("P(T<=", 1:length(cumInz1), ", event)", sep = "")
-  return(cumInz1)
+  # Data transformation
+  if(dataTransform=="dataLong"){
+    datLong <- dataLong(dataShort = dataShort, 
+                        timeColumn=timeColumn, eventColumn=eventColumn,
+                        timeAsFactor=timeAsFactor)
+  }
+  if(dataTransform == "dataLongTimeDep"){
+    datLong <- dataLongTimeDep(dataSemiLong = dataShort, 
+                               timeColumn=timeColumn, eventColumn=eventColumn,
+                               idColumn=idColumn, timeAsFactor = timeAsFactor)
+  }
+  
+  if(responseAsFactor){
+    datLong$y <- factor(datLong$y, levels=c(0, 1))
+  }
+  
+  # Construct formula
+  constructFormula <- formula(paste("y ~", 
+                                    paste(attr(terms(formulaVariable),"term.labels"), 
+                                          collapse=" + "), sep = " "))
+  
+  # Fit glm
+  RES <- rpart::rpart(formula = constructFormula, data = datLong, method="class", ...)
+  if(storeAugData){
+    attr(RES, "augData") <- datLong
+  }
+  return(RES)
+}
+
+#' Discrete Survival Random Forest Fitting
+#' 
+#' Wrapper for estimation of discrete survival random forest. 
+#' Several preprocessing options such as time-dependent covariates are available.
+#' 
+#' @param dataShort Original data set in short format with each row corresponding to one independent 
+#' observation (class "data.frame").
+#' @param dataTransform Specification of the data transformation function from short to long format (class "character"). 
+#' There are two available options: Without time dependent covariates ("dataLong") and with 
+#' time dependent covariates ("dataLongTimeDep"). The default is set to the former.
+#' @param formulaVariable Specifies the right hand side of the regression formula (class "formula").
+#' The default is to use the discrete time variable, which corresponds to a covariate free hazard. 
+#' It is recommended to always include the discrete time variable "timeInt".
+#' @param timeColumn Character giving the column name of the observed times. 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character"). 
+#' It is required that this is a binary variable with 1=="event" and 0=="censored". 
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' Default is set to use function \code{\link{dataLong}}, that does not need this argument.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @param responseAsFactor Should the response be converted to factor? Default is TRUE. 
+#' Representation as factor is technically important for classification split rules such as
+#' Gini index. For details see \code{\link[ranger]{ranger}}.
+#' @param \dots Specification of additional arguments in function \code{\link[ranger]{ranger}}.
+#' @return Returns an object of class "ranger".
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @details Variables in argument \emph{formulaVariable} need to be separated by "+ ". 
+#' For example, if the two variables \emph{timeInt} and \emph{X1} should be included,
+#' the formula would be "~ timeInt + X1". The variable \emph{timeInt} is constructed before 
+#' estimation of the model.
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, \code{\link[ranger]{ranger}}
+#' @references 
+#' \insertRef{schmidHellinger}{discSurv}
+#' @keywords survival
+#' @examples
+#' 
+#' # Example with unemployment data
+#' library(Ecdat)
+#' data(UnempDur)
+#' 
+#' # Select subsample
+#' SubUnempDur <- UnempDur[1:100, ]
+#' 
+#' # Estimate discrete survival random forest
+#' estRFModel <- estForest(dataShort = SubUnempDur, dataTransform = "dataLong", 
+#' formulaVariable =~ timeInt + age + ui + logwage + ui, 
+#' eventColumn = "censor1", timeColumn = "spell")
+#' estRFModel
+#' 
+#' @export estForest
+estForest <- function(dataShort, dataTransform = "dataLong", 
+                    formulaVariable =~ timeInt, timeColumn, 
+                    eventColumn, idColumn=NULL,
+                    timeAsFactor=FALSE, storeAugData=TRUE, 
+                    responseAsFactor=TRUE, ... ){
+  
+  # Data transformation
+  if(dataTransform=="dataLong"){
+    datLong <- dataLong(dataShort = dataShort, 
+                        timeColumn=timeColumn, eventColumn=eventColumn,
+                        timeAsFactor = timeAsFactor)
+  }
+  if(dataTransform == "dataLongTimeDep"){
+    datLong <- dataLongTimeDep(dataSemiLong = dataShort, 
+                               timeColumn=timeColumn, eventColumn=eventColumn,
+                               idColumn=idColumn, timeAsFactor = timeAsFactor)
+  }
+  
+  # Convert response to factor
+  if(responseAsFactor){
+    datLong$y <- factor(datLong$y, levels=c(0, 1))
+  }
+  
+  # Construct formula
+  constructFormula <- formula(paste("y ~", 
+                                    paste(attr(terms(formulaVariable),"term.labels"), 
+                                          collapse=" + "), sep = " "))
+  # Fit
+  RES <- ranger::ranger(formula = constructFormula, data = datLong, 
+                        probability=TRUE, ...)
+  if(storeAugData){
+    attr(RES, "augData") <- datLong
+  }
+  return(RES)
+}
+
+#' Discrete Survival Frailty Regression Model Fitting
+#' 
+#' Wrapper for estimation of discrete survival frailty regression model. 
+#' Smooth functions of covariates are supported. Several preprocessing options, 
+#' such as time-dependent covariates, are available.
+#' 
+#' @param dataShort Original data set in short format with each row corresponding to one independent 
+#' observation (class "data.frame").
+#' @param dataTransform Specification of the data transformation function from short to long format (class "character"). 
+#' There are two available options: Without time dependent covariates ("dataLong") and with 
+#' time dependent covariates ("dataLongTimeDep"). The default is set to the former.
+#' @param formulaVariable Specifies the right hand side of the regression formula (class "formula").
+#' The default is to use the discrete time variable, which corresponds to a covariate free hazard. 
+#' It is recommended to always include the discrete time variable "timeInt".
+#' @param timeColumn Character giving the column name of the observed times. 
+#' It is required that the observed times are discrete (class "integer").
+#' @param eventColumn Column name of the event indicator (class "character"). 
+#' It is required that this is a binary variable with 1=="event" and 0=="censored". 
+#' @param idColumn Name of column of identification number of persons (class "character").
+#' Default is set to use function \code{\link{dataLong}}, that does not need this argument.
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? 
+#' Default is FALSE. In the default settings the column is treated as quantitative variable (class "numeric").
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @param \dots Specification of additional arguments in function \code{\link[ranger]{ranger}}.
+#' @return Returns an object of class "merMod".
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @details Variables in argument \emph{formulaVariable} need to be separated by "+ ". 
+#' For example, if the two variables \emph{timeInt} and \emph{X1} should be included,
+#' the formula would be "~ timeInt + X1". The variable \emph{timeInt} is constructed before 
+#' estimation of the model.
+#' @note Model is rescaled to exclude the intercept.
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, 
+#' \code{\link[lme4]{glmer}}, \code{\link{estRegSmooth}}
+#' @references 
+#' \insertRef{tutzModelDisc}{discSurv}
+#' @keywords survival
+#' @examples
+#' 
+#' # Example with unemployment data
+#' library(Ecdat)
+#' data(UnempDur)
+#' 
+#' # Select subsample
+#' SubUnempDur <- UnempDur[1:100, ]
+#' 
+#' # Estimate discrete survival frailty regression model
+#' estFrailtyModel <- estRegFrailty(dataShort = SubUnempDur, 
+#' dataTransform = "dataLong", formulaVariable =~timeInt + (1 | obj), 
+#' eventColumn = "censor1", timeColumn = "spell")
+#' estFrailtyModel
+#' 
+#' @export estRegFrailty
+estRegFrailty <- function(dataShort, dataTransform = "dataLong", 
+                      formulaVariable =~ timeInt + (1|obj), timeColumn, 
+                      eventColumn, idColumn=NULL,
+                      timeAsFactor=FALSE, storeAugData=TRUE, ... ){
+  
+  # Data transformation
+  if(dataTransform=="dataLong"){
+    datLong <- dataLong(dataShort = dataShort, 
+                        timeColumn=timeColumn, eventColumn=eventColumn,
+                        timeAsFactor = timeAsFactor)
+  }
+  if(dataTransform == "dataLongTimeDep"){
+    datLong <- dataLongTimeDep(dataSemiLong = dataShort, 
+                               timeColumn=timeColumn, eventColumn=eventColumn,
+                               idColumn=idColumn, timeAsFactor = timeAsFactor)
+  }
+  
+  # Construct formula
+  constructFormula <- formula(paste("y ~ 0 +", 
+                                    paste(attr(terms(formulaVariable),"term.labels"), 
+                                          collapse=" + "), sep = " "))
+  
+  # Fit
+  RES <- lme4::glmer(formula = constructFormula, data = datLong, 
+                     family=binomial, ...)
+  if(storeAugData){
+    attr(RES, "augData") <- datLong
+  }
+  return(RES)
 }
 
 ##########################
@@ -404,7 +464,7 @@ estCumInz <- function(hazards, eventFocus){
 #' 
 #' Insert this function into a binary regression model
 #' 
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link{glm}}
@@ -457,6 +517,63 @@ gumbel <- function()
 }
 
 #########################
+# estCumHaz
+
+#' Cumulative Hazard Function
+#' 
+#' Estimates the cumulative hazard function \eqn{\Gamma}(T = t|x) based on estimated hazard rates.
+#' The hazard rates may or may not depend on covariates. The covariates have to
+#' be equal across all estimated hazard rates. Therefore the given hazard rates
+#' should only vary over time.
+#' 
+#' The argument \emph{hazards} must be given for all intervals \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+#' a_2 \right), ..., \left[ a_{q-1}, a_q \right), \left[ a_q, \infty \right)}.
+#' 
+#' @param hazards Estimated hazard rates (class "numeric")
+#' @return Estimated probabilities of survival (class "numeric")
+#' @note It is assumed that all time points up to the last 
+#' theoretical interval \eqn{\left[ a_q, \infty \right)} are available. If not already present, 
+#' these can be added manually.
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @references 
+#' \insertRef{tutzModelDisc}{discSurv}
+#' @keywords survival
+#' @examples
+#' 
+#' # Example unemployment data
+#' library(Ecdat)
+#' data(UnempDur)
+#' 
+#' # Select subsample
+#' subUnempDur <- UnempDur[1:100, ]
+#' 
+#' # Convert to long format
+#' UnempLong <- dataLong(dataShort = subUnempDur, timeColumn = "spell", eventColumn = "censor1")
+#' 
+#' # Estimate binomial model with logit link
+#' Fit <- glm(formula = y ~ timeInt + age + logwage, data=UnempLong, family = binomial())
+#' 
+#' # Estimate discrete survival function given age, logwage of first person
+#' hazard <- predict(Fit, newdata = subset(UnempLong, obj == 1), type = "response")
+#' cumHazCondX <- estCumHaz(c(hazard, 1))
+#' cumHazCondX
+#' 
+#' @export estCumHaz
+estCumHaz <- function(hazards) {
+  # Input checks
+  if(!is.vector(hazards)) {stop(
+    "Argument *hazards* is not a vector! Please specify a numeric vector of estimated hazard rates.")}
+  if(!all(-sqrt(.Machine$double.eps) <= hazards & 
+          hazards - 1 <= sqrt(.Machine$double.eps))) {
+    stop("Argument *hazards* is not a vector of probabilities! Please specify a numeric vector of estimated hazard rates.")}
+  
+  erg <- cumsum(hazards)
+  names(erg) <- paste("CumHaz(T=", 1:length(hazards), ")", sep="")
+  class(erg) <- "discSurvEstCumHaz"
+  return(erg)
+}
+
+#########################
 # estSurv
 
 # Description
@@ -465,7 +582,7 @@ gumbel <- function()
 # Therefore the hazard rates only depend on time. 
 
 # Input
-# haz: Estimated hazard rates, which only depend on a time interval (numeric vector). 
+# haz: Estimated hazard rates, which only depend on a time interval (class "numeric). 
 # It is assumed that the estimates contain the intervals [0, a_1), [a_1, a_2), ..., [a_{q-1}, a_{q}) and the last interval is computed
 
 # Output
@@ -473,22 +590,22 @@ gumbel <- function()
 
 
 
-#' Estimated Survival Function
+#' Survival Function
 #' 
 #' Estimates the survival function S(T = t|x) based on estimated hazard rates.
 #' The hazard rates may or may not depend on covariates. The covariates have to
 #' be equal across all estimated hazard rates. Therefore the given hazard rates
 #' should only vary over time.
 #' 
-#' The argument \emph{haz} must be given for all intervals [a_0, a_1), [a_1,
-#' a_2), ..., [a_{q-1}, a_q), [a_q, Inf).
+#' The argument \emph{hazards} must be given for all intervals \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+#' a_2 \right), ..., \left[ a_{q-1}, a_q \right), \left[ a_q, \infty \right)}.
 #' 
-#' @param haz Estimated hazard rates ("numeric vector")
-#' @return Estimated probabilities of survival ("numeric vector")
+#' @param hazards Estimated hazard rates (class "numeric")
+#' @return Estimated probabilities of survival (class "numeric")
 #' @note It is assumed that all time points up to the last 
-#' theoretical interval [a_q, Inf) are available. If not already present, 
+#' theoretical interval \eqn{\left[ a_q, \infty \right)} are available. If not already present, 
 #' these can be added manually.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{estMargProb}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv}
@@ -513,20 +630,21 @@ gumbel <- function()
 #' # Estimate discrete survival function given age, logwage of first person
 #' hazard <- predict(Fit, newdata = subset(UnempLong, obj == 1), type = "response")
 #' SurvivalFuncCondX <- estSurv(c(hazard, 1))
-#' SurvivalFuncCondX
+#' plot(SurvivalFuncCondX)
 #' 
 #' @export estSurv
-estSurv <- function (haz) {
+estSurv <- function(hazards) {
   
   # Input checks
-  if(!is.vector(haz)) {stop(
-    "Argument *haz* is not a vector! Please specify a numeric vector of estimated hazard rates.")}
-  if(!all(-sqrt(.Machine$double.eps) <= haz & 
-          haz - 1 <= sqrt(.Machine$double.eps))) {
-    stop("Argument *haz* is not a vector of probabilities! Please specify a numeric vector of estimated hazard rates.")}
+  if(!is.vector(hazards)) {stop(
+    "Argument *hazards* is not a vector! Please specify a numeric vector of estimated hazard rates.")}
+  if(!all(-sqrt(.Machine$double.eps) <= hazards & 
+          hazards - 1 <= sqrt(.Machine$double.eps))) {
+    stop("Argument *hazards* is not a vector of probabilities! Please specify a numeric vector of estimated hazard rates.")}
   
-  erg <- cumprod(1 - haz)
-  names(erg) <- paste("S(T=", 1:length(haz), ")", sep="")
+  erg <- cumprod(1 - hazards)
+  names(erg) <- paste("S(T=", 1:length(hazards), ")", sep="")
+  class(erg) <- "discSurvEstSurv"
   return(erg)
 }
 
@@ -536,29 +654,30 @@ estSurv <- function (haz) {
 # Description
 # Estimates the censoring survival function using life table estimator
 
-#' Estimated Survival Function of Censoring Process
+#' Survival Function Of Censoring Process
 #' 
 #' Estimates the marginal survival function G(T=t) of the censoring process based on 
 #' a life table estimator. Compatible with single event and competing risks data.
 #' 
 #' 
-#' @param dataShort Data in original short format ("class data.frame").
-#' @param timeColumn Name of column with discrete time intervals ("character
-#' vector").
-#' @param eventColumns Names of the event columns of \code{dataShort}("character vector"). In the
+#' @param dataShort Data in original short format (class "data.frame").
+#' @param timeColumn Name of column with discrete time intervals (class "character").
+#' @param eventColumns Names of the event columns of \code{dataShort} (class "character"). In the
 #' competing risks case the event columns have to be in dummy encoding format
-#' ("numeric vector").
+#' (class "numeric").
+#' @param censInterval Assumption about when censoring takes places within an interval
+#' on the continuous time scale (class "character"). 
+#' Possible values are "start", "middle", "end". Default is "middle".
 #' @return Named vector of estimated survival function of the censoring process
 #' for all time points except the last theoretical interval.
-#' @note In the censoring survival function the last time interval [a_q, Inf)
+#' @note In the censoring survival function the last time interval \eqn{\left[ a_q, \infty \right)}
 #' has the probability of zero.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{estSurv}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords survival
 #' @examples
-#' 
 #' 
 #' # Load unemployment data
 #' library(Ecdat)
@@ -585,7 +704,8 @@ estSurv <- function (haz) {
 #' 
 #' 
 #' @export estSurvCens
-estSurvCens <- function(dataShort, timeColumn, eventColumns) {
+estSurvCens <- function(dataShort, timeColumn, eventColumns, 
+                        censInterval="middle") {
 
   # # Expand short data to long competing risks format
   # dataLongFormat  <- dataLongCompRisks (dataShort = dataShort, timeColumn = timeColumn, eventColumns = eventColumns, 
@@ -601,11 +721,93 @@ estSurvCens <- function(dataShort, timeColumn, eventColumns) {
 
   # Estimate nonparametric survival function of censoring variable
   tempLifeTab <- lifeTable(dataShort = dataShortCens, timeColumn = "timeCens", 
-                            eventColumn = "yCens")
+                            eventColumn = "yCens", censInterval=censInterval)
   preG <- tempLifeTab [[1]] [, "S"]
   GT <- c(1, preG)
   names(GT) <- paste("t=", 0:length(preG), sep="")
   return(GT)
+}
+
+#########################
+# estMeasures
+
+#' Fit Discrete Survival Measures Based On Hazards
+#' 
+#' Wrapper to estimate survival functions, cumulative hazards and 
+#' marginal probabilities of all individuals of a given data set.
+#' 
+#' @param hazards Estimated hazards of the event (class "numeric").
+#' @param obj Integer identification number of each individual. 
+#' Usually this information is computed during data augmentation (class "numeric").
+#' @return List of estimated measures (class "list"). There are three list elements with
+#' following contents: \itemize{ 
+#' \item {surv} List of estimated survival curves for each individual.
+#' \item {cumHaz} List of estimated cumulative hazards for each individual.
+#' \item {margProb} List of estimated marginal probabilities for each individual. 
+#' }
+#' @note It is assumed that the data set was preprocessed with functions such as
+#' \code{\link{dataLong}} or \code{\link{dataLongTimeDep}}.
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @seealso \code{\link{estSurv}}, \code{\link{estCumHaz}}, 
+#' \code{\link{estMargProb}}
+#' @references 
+#' \insertRef{tutzModelDisc}{discSurv}
+#' @keywords survival
+#' @examples
+#' 
+#' # Load unemployment data
+#' library(Ecdat)
+#' data(UnempDur)
+#' 
+#' # Select subsample
+#' subUnempDur <- UnempDur[1:100, ]
+#' 
+#' #########################
+#' # Estimate hazard rates
+#' 
+#' estRegModel <- estReg(dataShort = subUnempDur, dataTransform = "dataLong", 
+#' formulaVariable =~ timeInt + age + ui + logwage * ui, 
+#' eventColumn = "censor1", timeColumn = "spell")
+#' estHaz <- predict(estRegModel, type="response")
+#' 
+#' ######################
+#' # Single event example
+#' 
+#' # Estimate all survival functions of a given data set
+#' measures1 <- estMeasures(hazards=estHaz, 
+#' obj=attr(estRegModel, "augData")$obj)
+#' 
+#' # Survival function of first individual
+#' measures1$surv[[1]] 
+#' 
+#' # Cumulative hazard of first individual
+#' measures1$cumHaz[[1]]
+#' 
+#' # Marginal probabilities of first individual
+#' measures1$margProb[[1]]
+#' 
+#' @export estMeasures
+estMeasures <- function(hazards, obj) {
+  # Prepare data
+  splitData <- split(hazards, f=obj)
+  RES <- list(surv=NA, cumHaz=NA, margProb=NA)
+  
+  # Estimate survival functions
+  RES$surv <- lapply(splitData, function(x){
+    estSurv(c(x, 1))
+  })
+
+  # Estimate cumulative hazards
+  RES$cumHaz <- lapply(splitData, function(x){
+    estCumHaz(c(x, 1))
+  })
+  
+  # Estimate marginal probabilities
+  RES$margProb <- lapply(splitData, function(x){
+    estMargProb(c(x, 1))
+  })
+  
+  return(RES)
 }
 
 #########################
@@ -617,7 +819,7 @@ estSurvCens <- function(dataShort, timeColumn, eventColumns) {
 # Therefore the hazard rates only depend on time. 
 
 # Input
-# haz: Estimated hazard rates, which only depend on a time interval (numeric vector). 
+# haz: Estimated hazard rates, which only depend on a time interval (class "numeric"). 
 # It is assumed that the estimates contain the intervals [0, a_1), [a_1, a_2), ..., [a_{q-1}, a_{q}) and the last interval is computed
 
 # Output
@@ -625,21 +827,21 @@ estSurvCens <- function(dataShort, timeColumn, eventColumns) {
 
 
 
-#' Estimated Marginal Probabilities
+#' Marginal Probabilities
 #' 
 #' Estimates the marginal probability P(T=t|x) based on estimated discrete hazards.
 #' The discrete hazards may or may not depend on covariates. The covariates have to
 #' be equal across all estimated hazard rates. Therefore the given discrete hazards
 #' should only vary over time.
 #' 
-#' The argument \emph{hazards} must be given for all intervals [a_0, a_1), [a_1,
-#' a_2), ..., [a_{q-1}, a_q), [a_q, Inf).
+#' The argument \emph{hazards} must be given for all intervals \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+#' a_2 \right), ..., \left[ a_{q-1}, a_q \right), \left[ a_q, \infty \right)}.
 #' 
-#' @param hazards Estimated discrete hazards ("numeric vector")
-#' @return Estimated marginal probabilities ("numeric vector")
-#' @note It is assumed that all time points up to the last interval [a_q, Inf)
+#' @param hazards Estimated discrete hazards (class "numeric")
+#' @return Estimated marginal probabilities (class "numeric")
+#' @note It is assumed that all time points up to the last interval \eqn{\left[ a_q, \infty \right)}
 #' are available. If not already present, these can be added manually.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{estSurv}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv}
@@ -669,7 +871,7 @@ estSurvCens <- function(dataShort, timeColumn, eventColumns) {
 #' sum(MarginalProbCondX)==1 # TRUE: Marginal probabilities must sum to 1!
 #' 
 #' @export estMargProb
-estMargProb <- function (hazards) {
+estMargProb <- function(hazards) {
   
   # Input checks
   if(!is.vector(hazards)) {stop("Argument *hazards* is not a vector! Please specify a numeric vector of estimated hazard rates.")}
@@ -688,6 +890,6 @@ estMargProb <- function (hazards) {
     EstProb <- 1
     names(EstProb) <- paste("P(T=", 1, ")", sep = "")
   }
-
+  class(EstProb) <- "discSurvEstMargProb"
   return(EstProb)
 }

@@ -86,3 +86,11 @@ CheckDupRows <- data.frame(Time=rep(c(rep(10,9),10:24, 30:34, 36),
 CheckTab <- lifeTable(CheckDupRows, "Time", "Censor")
 CheckIndicator <- all(CheckTab$Output [1:10, "n"] == 1270, CheckTab$Output [25:29, "n"] == 33, CheckTab$Output [35, "n"] == 15)
 stopifnot(CheckIndicator)
+
+# Start and end of interval
+CheckTab <- lifeTable(CheckDupRows, "Time", "Censor", censInterval="start")
+CheckTab <- lifeTable(CheckDupRows, "Time", "Censor", censInterval="end")
+
+# Print method
+out <- capture.output(CheckTab)
+stopifnot(!identical(out, character(0)))

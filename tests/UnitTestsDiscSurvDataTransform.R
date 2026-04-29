@@ -88,9 +88,15 @@ head(TryTest3, 20)
 stopifnot(all(TryTest3$obj==TryTest3$ID))
 # All time variables per person are increasing and beginning with 1
 SplitTryTest3 <- split(TryTest3, TryTest3$obj)
-stopifnot(all(sapply(SplitTryTest3, function (x) all(x$timeInt==1:length(x$timeInt)))))
-# Response is equal to replicated Event indicator
-stopifnot(all(sapply(SplitTryTest3, function (x) all(x$y==x$Event))))
+stopifnot(all(sapply(SplitTryTest3, function(x) 
+  all(x$timeInt==1:length(x$timeInt)))))
+# Response is equal to event in last observed interval
+stopifnot(all(sapply(SplitTryTest3, function(x) 
+  tail(x$y, n=1)==tail(x$Event, n=1))))
+# Before last observed interval y is always zero
+stopifnot(all(sapply(SplitTryTest3, 
+                     function(x) all(
+                       head(x$y, length(x$y)-1)==0 )) ))
 
 ####################
 # dataLongCompRisks
@@ -230,7 +236,7 @@ head(TestData4LongSubDist)
 # Event Focus at time T
 
 # Check dimension of augmented data
-stopifnot(nrow(TestData4LongSubDist)==
+stopifnot(nrow(TestData4LongSubDist)<=
             (max(TestData4[, "obsTime"])*nrow(TestData4)))
 
 # Check number of primary events
@@ -256,24 +262,23 @@ stopifnot(length(TestData4LongSubDist[rowSums(TestData4LongSubDist[,
 # Example: Second observation (short format)
 theoryTime <- 1:max(TestData4[, "obsTime"])
 theoryY <- rep(0, max(TestData4[, "obsTime"]))
-Indices <- (max(TestData4[, "obsTime"])+1):
-  (max(TestData4[, "obsTime"])*2)
+Indices <- which(TestData4LongSubDist$obj==2)
 stopifnot(all(TestData4LongSubDist[Indices, "timeInt"]==theoryTime))
 stopifnot(all(TestData4LongSubDist[Indices, "y"]==theoryY))
 
 # Check case specific weights
 # First observation
 # Up to T
-IndicesT <- 1:max(TestData4[, "obsTime"])
+IndicesT <- which(TestData4LongSubDist$obj==1)
 stopifnot(all.equal(TestData4LongSubDist[IndicesT, "subDistWeights"], 
-                    c( rep(1, 7), rep(0, 12-7) ) ))
+                    c( rep(1, 7) ) ))
 
 # After T up to t_max
 # Observation two
-IndicesAfterT <- (max(TestData4[, "obsTime"])+1):(max(TestData4[, "obsTime"])*2)
+IndicesAfterT <- which(TestData4LongSubDist$obj==2 & TestData4LongSubDist$timeInt > TestData4LongSubDist$obsTime)
 # Estimate censoring survival function
 estG <- estSurvCens(dataShort=TestData4, timeColumn="obsTime", eventColumns=c("E1", "E2", "E3"))
-trueWeights <- unname(estG[ 1:12 ] / estG[ pmin(7, 1:12) ])
+trueWeights <- unname(estG[ 1:12 ] / estG[ pmin(8, 1:12) ])[10:12]
 stopifnot(all.equal(TestData4LongSubDist[IndicesAfterT, "subDistWeights"], 
                     trueWeights))
 
@@ -284,16 +289,14 @@ stopifnot(sum(TestData4LongSubDist[rowSums(TestData4LongSubDist[,
             c("E1", "E2", "E3")])==0, "y"])==0)
 
 # Example: Third observation (short format)
-theoryTime <- 1:max(TestData4[, "obsTime"])
-theoryY <- rep(0, max(TestData4[, "obsTime"]) )
-Indices <- (max(TestData4[, "obsTime"])*2+1):(max(TestData4[, "obsTime"])*3)
+theoryTime <- 1:max(TestData4[3, "obsTime"])
+theoryY <- rep(0, max(TestData4[3, "obsTime"]) )
+Indices <- which(TestData4LongSubDist$obj==3)
 stopifnot(all(TestData4LongSubDist[Indices, "timeInt"]==theoryTime))
 stopifnot(all(TestData4LongSubDist[Indices, "y"]==theoryY))
 # Check case specific weights
 stopifnot(all.equal(TestData4LongSubDist[Indices, "subDistWeights"], 
-                    c( rep(1, max(TestData4[3, "obsTime"])), 
-                       rep(0, max(TestData4[, "obsTime"])-
-                             max(TestData4[3, "obsTime"])) )))
+                    c( rep(1, max(TestData4[3, "obsTime"])) )))
 
 ####################################
 # Time dependent competing risks
@@ -334,4 +337,3 @@ tailSplit <- sapply(splitpbcseqTempLong, function(x) {
   return(all(tailTemp[, paste("e", 0:2, sep="")] == checkVec))
 })
 stopifnot(all(tailSplit))
-

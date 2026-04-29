@@ -24,19 +24,23 @@
 
 
 
-#' Life Table Construction and Estimates
+#' Life Table
 #' 
 #' Constructs a life table and estimates discrete hazards, survival
 #' functions, discrete cumulative hazards and their standard errors without
 #' covariates.
 #' 
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
-#' @param timeColumn Name of the column with discrete survival times ("character vector").
+#' @param dataShort Original data in short format (class "data.frame").
+#' @param timeColumn Name of the column with discrete survival times (class "character").
 #' @param eventColumn Gives the column name of the event indicator (1=observed,
-#' 0=censored) ("character vector").
+#' 0=censored) (class "character").
 #' @param intervalLimits Optional names of the intervals for each row, e. g.
-#' [a_0, a_1), [a_1, a_2), ..., [a_{q-1}, a_q) ("character vector")
+#' \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+#' a_2 \right), ..., \left[ a_{q-1}, a_q \right)} (class "character")
+#' @param censInterval Assumption about when censoring takes places within an interval
+#' on the continuous time scale (class "character"). 
+#' Possible values are "start", "middle", "end". Default is "middle".
 #' @return List containing an object of class "data.frame" with following
 #' columns \itemize{ \item{n} Number of individuals at risk in a given time
 #' interval (integer) \item{events} Observed number of events in a given time
@@ -49,12 +53,15 @@
 #' \item{cumHazard} Estimated cumulative hazard function \item{seCumHazard}
 #' Estimated standard deviation of the estimated cumulative hazard function
 #' \item{margProb} Estimated marginal probability of event in time interval }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
+#' @details The assumption of censoring times within the given intervals of 
+#' argument "censInterval" estimate the hazard rate with value "start" 
+#' $d_t/(n_t-w_t)$, "middle" $d_t/(n_t-w_t/2)$ and "end" $d_t/n_t$
 #' @references
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
-#' \insertRef{lawlessLifetime}{discSurv}
+#' \insertRef{lawlessLifetime}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -85,7 +92,8 @@
 #' main = "Life table estimated marginal discrete hazards")
 #' 
 #' @export lifeTable
-lifeTable <- function(dataShort, timeColumn, eventColumn, intervalLimits = NULL) {
+lifeTable <- function(dataShort, timeColumn, eventColumn, intervalLimits = NULL,
+                      censInterval="middle") {
   
   # Input Checks
   if(!is.data.frame(dataShort)) {stop("Data set is not of type data.frame! Please convert the data!")}
@@ -128,7 +136,15 @@ lifeTable <- function(dataShort, timeColumn, eventColumn, intervalLimits = NULL)
   }
   
   # Estimation of hazards, survival function cumulative hazard and standard deviations
-  atRisk <- atRiskInput - dropouts / 2
+  if(censInterval=="start"){
+    atRisk <- atRiskInput - dropouts
+  }
+  if(censInterval=="middle"){
+    atRisk <- atRiskInput - dropouts / 2
+  }
+  if(censInterval=="end"){
+    atRisk <- atRiskInput
+  }
   haz <- events / atRisk
   S <- cumprod(1 - haz)
   sehaz <- sqrt((haz - haz^2) / atRisk)
@@ -162,17 +178,22 @@ lifeTable <- function(dataShort, timeColumn, eventColumn, intervalLimits = NULL)
 }
 
 #' @rdname lifeTable
-#' @param x Object of class "discSurvLifeTable"("class discSurvLifeTable")
-#' @param \dots Additional arguments to the print function
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x estimated life table (class "discSurvLifeTable")
+#' @param firstRows Display the first number of specified rows (class "numeric").
+#' @param \dots Specification of additional arguments in function \code{\link[base]{print}}.
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords survival
 #' @method print discSurvLifeTable
 #' @export
-print.discSurvLifeTable <- function(x, ...) {
-  x <- x [[1]]
+print.discSurvLifeTable <- function(x, firstRows=5, ...) {
+  x <- x[[1]]
   for(i in 1:dim(x) [2]) {
     x [, i] <- round(x [, i], 4)
   }
+  if( firstRows==0 ){
+    print(x, ...)
+  } else{
+    print(x[1:firstRows, ], ...)
+  }
   
-  print(x)
 }

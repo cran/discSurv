@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvDataTransform.R
 \name{contToDisc}
 \alias{contToDisc}
-\title{Continuous to Discrete Transformation}
+\title{Continuous To Discrete Transformation}
 \usage{
 contToDisc(
   dataShort,
@@ -13,25 +13,26 @@ contToDisc(
 )
 }
 \arguments{
-\item{dataShort}{Original data in short format ("class data.frame").}
+\item{dataShort}{Original data in short format (class "data.frame"). Descriptions
+of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
-\item{timeColumn}{Name of the column of discrete survival times ("character vector").}
+\item{timeColumn}{Name of the column of discrete survival times (class "character").}
 
-\item{intervalLimits}{Right interval borders ("numeric vector"), e. g. if
+\item{intervalLimits}{Right interval borders (class "numeric"), e. g. if
 the intervals are [0, a_1), [a_1, a_2), [a_2, a_max), then intervalLimits =
 c(a_1, a_2, a_max)}
 
 \item{equi}{Specifies if argument \emph{intervalLimits} should be interpreted as
-number of equidistant intervals ("logical vector").}
+number of equidistant intervals (class "logical").}
 
 \item{timeAsFactor}{Specifies if the computed discrete time intervals should be 
-converted to a categorical variable ("logical vector"). Default is FALSE. 
+converted to a categorical variable (class "logical"). Default is FALSE. 
 In the default settings the discret time intervals are treated 
-as quantitative ("numeric vector").}
+as quantitative (class "numeric").}
 }
 \value{
 Gives the data set expanded with a first column "timeDisc". This
-column includes the discrete time intervals ("class factor").
+column includes the discrete time intervals (class "factor").
 }
 \description{
 Discretizes continuous time variable into a specified grid of censored data
@@ -42,7 +43,10 @@ survival models.
 \note{
 In discrete survival analysis the survival times have to be
 categorized in time intervals. Therefore this function is required, if there
-are observed continuous survival times.
+are observed continuous survival times. Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -73,6 +77,6 @@ head(CostMonths)
 \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

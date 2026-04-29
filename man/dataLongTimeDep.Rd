@@ -13,23 +13,24 @@ dataLongTimeDep(
 )
 }
 \arguments{
-\item{dataSemiLong}{Original data in semi-long format ("class data.frame").}
+\item{dataSemiLong}{Original data in semi-long format (class "data.frame"). 
+Descriptions of data formats are available in \code{\link[discSurv]{discSurv-package}}.}
 
-\item{timeColumn}{Character giving the column name of the observed times ("character vector"). 
-It is required that the observed times are discrete ("integer vector").}
+\item{timeColumn}{Character giving the column name of the observed times (class "character"). 
+It is required that the observed times are discrete (class "integer").}
 
-\item{eventColumn}{Column name of the event indicator ("character vector").
+\item{eventColumn}{Column name of the event indicator (class "character").
 It is required that this is a binary variable with 1=="event" and
 0=="censored".}
 
-\item{idColumn}{Name of column of identification number of persons ("character vector").}
+\item{idColumn}{Name of column of identification number of persons (class "character").}
 
-\item{timeAsFactor}{Should the time intervals be coded as factor ("logical vector")? Default is
-FALSE. In case of default settings the discrete time intervals are treated as quantitative ("numeric vector").}
+\item{timeAsFactor}{Should the time intervals be coded as factor (class "logical")? Default is
+FALSE. In case of default settings the discrete time intervals are treated as quantitative (class "numeric").}
 }
 \value{
 Original data in long format with three additional columns: \itemize{ \item
-{obj} Index of persons as integer vector \item {timeInt} Index of time
+{obj} Index of persons as class "integer" \item {timeInt} Index of time
 intervals (factor) \item {y} Response in long format as binary vector.
 1=="event happens in period timeInt" and zero otherwise }
 }
@@ -50,6 +51,12 @@ information is to use the stop time. Start time does not matter, because all dis
 included in the long data set format to ensure consistent estimation. It is assumed that the supplied 
 data set "dataSemiLong" contains all repeated measurements of each cluster in semi-long format (e. g. persons). 
 For further information see example \emph{Start-stop notation}.
+}
+\note{
+Arguments to this function have to be
+specified in the required formats. Other objects are not supported. For example
+a common mistake is the usage of tibble data formats, that are not of class 
+"data.frame".
 }
 \examples{
 
@@ -92,8 +99,8 @@ head(heart_disc_long)
 
 }
 \references{
-\insertRef{tutzModelDisc}{discSurv} \cr\cr
 \insertRef{fahrmeirDiscSurv}{discSurv} \cr\cr
+\insertRef{puthTreeTimeVary}{discSurv} \cr\cr
 \insertRef{thompsonTreatment}{discSurv}
 }
 \seealso{
@@ -101,6 +108,6 @@ head(heart_disc_long)
 \code{\link{dataLongCompRisks}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{datagen}

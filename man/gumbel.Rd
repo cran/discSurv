@@ -53,7 +53,7 @@ lty = 1, lwd =2, col = c("black", "red"))
 \code{\link{glm}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 
 Matthias Schmid \email{matthias.schmid@imbie.uni-bonn.de}
 }

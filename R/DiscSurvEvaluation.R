@@ -1,290 +1,4 @@
 ########################
-#' Calibration Plots 
-
-#'@description Calibration plot based on predictions. Overall root mean squared error (RMSE) of 
-#'predicted and observed discrete hazards is calculated. 
-#' 
-#'@param testPreds Predictions on the validation data with model fitted on training data ("numeric vector").
-#'@param testDataLong Validation data set in long format ("class data.frame").
-#'@param weights optional vector of weights ("numeric vector"). The length of weights must be equal to the number of observations 
-#'of the validation data set. 
-#'@param K Number of subsets for plotting ("integer vector").
-#'@param event Column names of the event to be considered for plotting (only in case of cause-specific hazards) ("character vector").
-#'@param ... Additional arguments passed to \code{\link{plot}}.
-#'
-#'@return Calibration plot 
-#'@author Moritz Berger \email{moritz.berger@@imbie.uni-bonn.de} \cr \url{https://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
-#'@seealso \code{\link{estRecal}}, \code{\link{dataLong}}, \code{\link{dataLongCompRisks}}, \code{\link{dataLongSubDist}}
-#'@references 
-#'\insertRef{bergerTutorial}{discSurv} \cr\cr \insertRef{heyardValCompRisks}{discSurv} \cr\cr \insertRef{bergerAssessing}{discSurv}
-#'@keywords validation discrete_survival
-#'@examples
-#' ####################
-#' # Data preprocessing
-#' 
-#' # Example unemployment data
-#' library(Ecdat)
-#' data(UnempDur)
-#' 
-#' # Select subsample
-#' selectInd1 <- 1:100
-#' selectInd2 <- 101:200
-#' trainSet <- UnempDur[which(UnempDur$spell %in% (1:10))[selectInd1], ]
-#' valSet <- UnempDur[which(UnempDur$spell %in% (1:10))[selectInd2], ]
-#' 
-#' ####################
-#' # One event
-#'
-#' # Convert to long format
-#' trainSet_long <- dataLong(dataShort = trainSet, timeColumn = "spell", eventColumn = "censor1")
-#' valSet_long <- dataLong(dataShort = valSet, timeColumn = "spell", eventColumn = "censor1")
-#' 
-#' # Estimate continuation ratio model with logit link
-#' glmFit <- glm(formula = y ~ timeInt + age + logwage, data = trainSet_long, family = binomial())
-#' 
-#' # Calculate predicted hazards
-#' predHazards <- predict(glmFit, newdata = valSet_long, type = "response")
-#' 
-#' # Calibration plot
-#' calibrationPlot(predHazards, testDataLong = valSet_long)
-#' 
-#' ############################
-#' # Two cause specific hazards 
-#' 
-#' # Convert to long format
-#' trainSet_long <- dataLongCompRisks(dataShort = trainSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"))
-#' valSet_long <- dataLongCompRisks(dataShort = valSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"))
-#' 
-#' # Estimate continuation ratio model with logit link
-#' vglmFit <- VGAM::vglm(formula = cbind(e0, e1, e2) ~ timeInt + age + logwage, data = trainSet_long, 
-#' family = VGAM::multinomial(refLevel = "e0"))
-#' 
-#' # Calculate predicted hazards
-#' predHazards <- VGAM::predictvglm(vglmFit, newdata = valSet_long, type = "response")
-#' 
-#' # Calibration plots
-#' calibrationPlot(predHazards, testDataLong = valSet_long)
-#' calibrationPlot(predHazards, testDataLong = valSet_long, event = "e2")
-#' 
-#' ###############################
-#' # Subdistribution hazards model
-#' 
-#' # Convert to long format
-#' trainSet_long <- dataLongSubDist(dataShort = trainSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"), eventFocus = "censor1")
-#' valSet_long <- dataLongSubDist(dataShort = valSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"), eventFocus = "censor1")
-#' 
-#' # Estimate continuation ratio model with logit link
-#' glmFit <- glm(formula = y ~ timeInt + age + logwage, data = trainSet_long, 
-#' family = binomial(), weights = trainSet_long$subDistWeights)
-#' 
-#' # Calculate predicted  hazards 
-#' predHazards <- predict(glmFit, newdata = valSet_long, type = "response")
-#' 
-#' # Calibration plot 
-#' calibrationPlot(predHazards, testDataLong = valSet_long, weights = valSet_long$subDistWeights)
-#' 
-#' @export calibrationPlot
-calibrationPlot <- function(testPreds, testDataLong, weights = NULL, 
-                            K = 10, 
-                            event = "e1", ...){
-  
-  
-  if( is.null(dim(testPreds)) ){
-    
-    quantile_hat <- quantile(testPreds, probs = seq(0, 1, length.out = K + 1))
-    subset_ID    <- cut(testPreds, breaks = quantile_hat)
-    subsets_y    <- split(testDataLong$y, subset_ID)
-    subsets_l    <- split(testPreds, subset_ID)
-    if(is.null(weights)){
-      observedProbs    <- sapply(subsets_y, mean)
-      predictedHazards <- sapply(subsets_l, mean)
-    } else{
-      subsets_w    <- split(weights, subset_ID)
-      observedProbs  <- sapply(1:K, function(j) (sum((subsets_y[[j]] * subsets_w[[j]])) + 1)/(sum(subsets_w[[j]]) + 2))
-      predictedHazards  <- sapply(1:K, function(j) (sum((subsets_l[[j]] * subsets_w[[j]])) + 1)/(sum(subsets_w[[j]]) + 2))
-    }
-    xmax <- ymax <- max(c(observedProbs, predictedHazards))
-    xlim <- c(0, xmax)
-    ylim <- c(0, ymax)
-    plot(x = predictedHazards, y = observedProbs, pch = 19, xlim = xlim, ylim = ylim, ...)
-    lines(x = c(0, 1), y = c(0, 1), lty = "dashed")
-    
-  } else{
-    
-    lambda_hat   <- testPreds[,event]
-    quantile_hat <- quantile(lambda_hat, probs = seq(0, 1, length.out = K + 1))
-    subset_ID    <- cut(lambda_hat, breaks = quantile_hat)
-    subsets_y    <- split(testDataLong[,event], subset_ID)
-    observedProbs  <- sapply(subsets_y, mean)
-    subsets_l    <- split(lambda_hat, subset_ID)
-    predictedHazards  <- sapply(subsets_l, mean)
-    xmax <- ymax <- max(c(observedProbs, predictedHazards))
-    xlim <- c(0, xmax)
-    ylim <- c(0, ymax)
-    plot(x = predictedHazards, y = observedProbs, pch = 19, xlim = xlim, ylim = ylim, ...)
-    lines(x = c(0, 1), y = c(0, 1), lty = "dashed")
-    
-  }
-  
-  RMSE <- sqrt(mean((predictedHazards - observedProbs)^2))
-  names(RMSE) <- "RMSE"
-  return(RMSE)
-  
-}
-
-#####################################
-#' Calibration Plots for Model Object 
-
-#'@description Calibration plot based on discrete hazard, discrete subdistribution hazard
-#' or discrete cause-specific hazards model. 
-#' 
-#'@param predModel A model object of class \code{"glm"} or \code{"vglm"} ("class glm,vglm").
-#'@param type One out of "Hazard", "SubDistHazard", "CauseSpecHazards" ("character vector").
-#'@param newdataLong Optional validation data set in long format ("class data.frame").
-#'@param K Number of subsets for plotting("integer vector").
-#'@param event Character giving the column names of the event to be considered for plotting (only for type="CauseSpecHazards")("character vector").
-#'@param ... additional arguments passed to \code{\link{plot}}.
-#'
-#'@return Calibration plot 
-#'@author @author Moritz Berger <moritz.berger@imbie.uni-bonn.de> \cr \url{http://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
-#'@seealso \code{\link{estRecal}}, \code{\link{dataLong}}, \code{\link{dataLongCompRisks}}, \code{\link{dataLongSubDist}}
-#'@references 
-#'\insertRef{bergerTutorial}{discSurv} \cr\cr \insertRef{heyardValCompRisks}{discSurv} \cr\cr \insertRef{bergerAssessing}{discSurv}
-#'@keywords internal
-#'@examples
-#' ####################
-#' # Data preprocessing
-#' 
-#' # Example unemployment data
-#' library(Ecdat)
-#' data(UnempDur)
-#' 
-#' # Select subsample
-#' selectInd1 <- 1:100
-#' selectInd2 <- 101:200
-#' trainSet <- UnempDur[which(UnempDur$spell %in% (1:10))[selectInd1], ]
-#' valSet <- UnempDur[which(UnempDur$spell %in% (1:10))[selectInd2], ]
-#' 
-#' ####################
-#' # One event
-#'
-#' # Convert to long format
-#' trainSet_long <- dataLong(dataShort = trainSet, timeColumn = "spell", eventColumn = "censor1")
-#' valSet_long <- dataLong(dataShort = valSet, timeColumn = "spell", eventColumn = "censor1")
-#' 
-#' # Estimate continuation ratio model with logit link
-#' glmFit <- glm(formula = y ~ timeInt + age + logwage, data = trainSet_long, family = binomial())
-#' 
-#' # Calibration plot
-#' calibrationPlotModel(glmFit, newdataLong = valSet_long)
-#' 
-#' ############################
-#' # Two cause specific hazards 
-#' 
-#' # Convert to long format
-#' trainSet_long <- dataLongCompRisks(dataShort = trainSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"))
-#' valSet_long <- dataLongCompRisks(dataShort = valSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"))
-#' 
-#' # Estimate continuation ratio model with logit link
-#' vglmFit <- VGAM::vglm(formula = cbind(e0, e1, e2) ~ timeInt + age + logwage, data = trainSet_long, 
-#' family = VGAM::multinomial(refLevel = "e0"))
-#' 
-#' # Calibration plots
-#' calibrationPlotModel(vglmFit, newdataLong = valSet_long, type = "CauseSpecHazard")
-#' calibrationPlotModel(vglmFit, newdataLong = valSet_long, type = "CauseSpecHazard", event = "e2")
-#' 
-#' ###############################
-#' # Subdistribution hazards model
-#' 
-#' # Convert to long format
-#' trainSet_long <- dataLongSubDist(dataShort = trainSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"), eventFocus = "censor1")
-#' valSet_long <- dataLongSubDist(dataShort = valSet, timeColumn = "spell", 
-#' eventColumns = c("censor1", "censor4"), eventFocus = "censor1")
-#' 
-#' # Estimate continuation ratio model with logit link
-#' glmFit <- glm(formula = y ~ timeInt + age + logwage, data = trainSet_long, 
-#' family = binomial(), weights = trainSet_long$subDistWeights)
-#' 
-#' # Calibration plot 
-#' calibrationPlotModel(glmFit, newdataLong = valSet_long, type = "SubDistHazard")
-#' 
-#' @noRd
-calibrationPlotModel <- function(predModel, 
-                                 type = c("Hazard", "SubDistHazard", "CauseSpecHazards"), 
-                                 newdataLong = NULL, 
-                                 K = 10, 
-                                 event = "e1", ...){
-  
-  type <- match.arg(type)
-  
-  if(type == "Hazard"){
-    lambda_hat   <- predict(predModel, type = "response", newdata = newdataLong)
-    quantile_hat <- quantile(lambda_hat, probs = seq(0, 1, length.out = K + 1))
-    subset_ID    <- cut(lambda_hat, breaks = quantile_hat)
-    if(is.null(newdataLong)){
-      subsets    <- split(predModel$y, subset_ID)
-    } else{
-      subsets    <- split(newdataLong$y, subset_ID)
-    }
-    observedProbs  <- sapply(subsets, mean)
-    subsets_l    <- split(lambda_hat, subset_ID)
-    predictedHazards  <- sapply(subsets_l, mean)
-    xmax <- ymax <- max(c(observedProbs, predictedHazards))
-    xlim <- c(0, xmax)
-    ylim <- c(0, ymax)
-    plot(x = predictedHazards, y = observedProbs, pch = 19, xlim = xlim, ylim = ylim, ...)
-    lines(x = c(0, 1), y = c(0, 1), lty = "dashed")
-  }
-  
-  if(type == "CauseSpecHazards"){
-    lambda_hat   <- VGAM::predict(predModel, type = "response", newdata = newdataLong)[, event]
-    quantile_hat <- quantile(lambda_hat, probs = seq(0, 1, length.out = K + 1))
-    subset_ID    <- cut(lambda_hat, breaks = quantile_hat)
-    if(is.null(newdataLong)){
-      subsets    <- split(predModel@y[,event], subset_ID)
-    } else{
-      subsets    <- split(newdataLong[,event], subset_ID)
-    }
-    observedProbs  <- sapply(subsets, mean)
-    subsets_l    <- split(lambda_hat, subset_ID)
-    predictedHazards  <- sapply(subsets_l, mean)
-    xmax <- ymax <- max(c(observedProbs, predictedHazards))
-    xlim <- c(0, xmax)
-    ylim <- c(0, ymax)
-    plot(x = predictedHazards, y = observedProbs, pch = 19, xlim = xlim, ylim = ylim, ...)
-    lines(x = c(0, 1), y = c(0, 1), lty = "dashed")
-  }
-  
-  if(type=="SubDistHazard"){
-    lambda_hat   <- predict(predModel, type = "response", newdata = newdataLong)
-    quantile_hat <- quantile(lambda_hat, probs = seq(0, 1, length.out = K + 1))
-    subset_ID    <- cut(lambda_hat, breaks = quantile_hat)
-    if(is.null(newdataLong)){
-      subsets_y    <- split(predModel$y, subset_ID)
-      subsets_w    <- split(predModel$weights, subset_ID)
-    } else{
-      subsets_y    <- split(newdataLong$y, subset_ID)
-      subsets_w    <- split(newdataLong$subDistWeights, subset_ID)
-    }
-    observedProbs  <- sapply(1:K, function(j) (sum((subsets_y[[j]] * subsets_w[[j]])) + 1) / (sum(subsets_w[[j]]) + 2))
-    subsets_l    <- split(lambda_hat, subset_ID)
-    predictedHazards  <- sapply(1:K, function(j) (sum((subsets_l[[j]] * subsets_w[[j]])) + 1)/(sum(subsets_w[[j]]) + 2))
-    xmax <- ymax <- max(c(observedProbs, predictedHazards))
-    xlim <- c(0, xmax)
-    ylim <- c(0, ymax)
-    plot(x = predictedHazards, y = observedProbs, pch = 19, xlim = xlim, ylim = ylim, ...)
-    lines(x = c(0, 1), y = c(0, 1), lty = "dashed")
-  }
-}
-
-########################
 # Logistic recalibration
 
 # Cases
@@ -297,27 +11,40 @@ calibrationPlotModel <- function(predModel,
 # Competing risks time dependency
 # Subdistribution
 
-#' Logistic recalibration based on linear predictors
+#' Logistic Recalibration Based On Linear Predictors
 #' 
 #' Fits a logistic recalibration model to independent test data. It updates the intercept and slope parameters. 
 #' It is assumed that the factor levels of time are equal in both training and validation data. 
 #' Time dependent covariates, discrete cause specific competing risks and subdistribution hazards are also supported. 
 #' 
-#' @param testLinPred Calculated linear predictor on the validation data with model fitted on training data ("numeric vector").
-#' @param testDataLong Validation data set in long format ("class data.frame"). 
-#' @param weights Weights used in estimation of the logistic recalibration model ("numeric vector"). 
+#' @param testLinPred Calculated linear predictor on the validation data with model fitted on training data (class "numeric").
+#' @param testDataLong Validation data set in long format (class "data.frame").
+#' @param weights Weights used in estimation of the logistic recalibration model (class "numeric"). 
 #' Default is no weighting (NULL).  
-#' @return Continuation ratio model that calibrates estimated discrete hazards to new validation environment ("class glm, lm").
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @details Updates estimated hazards of discrete survival models to better adapt to a different environment. 
+#' @return Continuation ratio model that calibrates estimated discrete hazards to new validation environment (class c("glm", "lm")).
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @details Three statistical tests for recalibration are computed. The coefficient
+#' \emph{alpha} is the intercept and \emph{beta} is the slope parameter of the 
+#' recalibration model. 
+#' \itemize{ \item{Test1} Tests the overall reliability of predictions with null 
+#' hypothesis \eqn{\alpha=0} and \eqn{\beta=0}.
+#' \item{Test2} Tests incorrect calibration given appropriate refinement with 
+#' null hypothesis \eqn{\alpha=0} given \eqn{\beta=1}.
+#' \item{Test3} Tests refinement given corrected calibration with null 
+#' hypothesis \eqn{\beta=1} given estimated \eqn{\alpha}. }
+#' In case of competing risks the test assume an extendend null hypothesis that
+#' includes all events for each test type. 
+#' @note Updates estimated hazards of discrete survival models to better adapt to a different environment. 
 #' If there are substantial environment changes the predicted probabilities will differ between two environments.
 #' Logistic recalibration may be used to improve the calibration of predicted probabilities by 
 #' incorperating information from the existing model and data from the environment. This approach works 
 #' for any survival prediction model with one event that provides linear predictors.
-#' @seealso (Calibration plots links) \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, \code{\link{dataLongCompRisks}}, 
-#' \code{\link{dataLongCompRisksTimeDep}}, \code{\link{dataLongSubDist}}
+#' @seealso \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}, 
+#' \code{\link{dataLongCompRisks}}, \code{\link{dataLongCompRisksTimeDep}}, 
+#' \code{\link{dataLongSubDist}}, \code{\link{calPlot}}
 #' @references 
-#' \insertRef{heyardValCompRisks}{discSurv}
+#' \insertRef{heyardValCompRisks}{discSurv} \cr\cr
+#' \insertRef{validationProb}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -356,9 +83,9 @@ calibrationPlotModel <- function(predModel,
 #' hazRecal <- predict(recalModel, newdata = data.frame(linPred), type = "response")
 #' 
 #' # Before logistic recalibration
-#' calibrationPlot(hazOrg, testDataLong = valSet_long)
+#' calPlot(hazOrg, testDataLong = valSet_long)
 #' # After logistic recalibration
-#' calibrationPlot(hazRecal, testDataLong = valSet_long)
+#' calPlot(hazRecal, testDataLong = valSet_long)
 #' 
 #' ############################
 #' # Two cause specific hazards 
@@ -388,11 +115,11 @@ calibrationPlotModel <- function(predModel,
 #' hazRecal <- predictvglm(recalModel, newdata = predDat, type = "response")
 #' 
 #' # Before logistic recalibration
-#' calibrationPlot(hazOrg, testDataLong = valSet_long, event = "e1")
-#' calibrationPlot(hazOrg, testDataLong = valSet_long, event = "e2")
+#' calPlot(hazOrg, testDataLong = valSet_long, event = "e1")
+#' calPlot(hazOrg, testDataLong = valSet_long, event = "e2")
 #' # After logistic recalibration
-#' calibrationPlot(hazRecal, testDataLong = valSet_long, event = "e1")
-#' calibrationPlot(hazRecal, testDataLong = valSet_long, event = "e2")
+#' calPlot(hazRecal, testDataLong = valSet_long, event = "e1")
+#' calPlot(hazRecal, testDataLong = valSet_long, event = "e2")
 #' 
 #' ###############################
 #' # Subdistribution hazards model
@@ -422,10 +149,10 @@ calibrationPlotModel <- function(predModel,
 #' weights = valSet_long$subDistWeights)
 #' 
 #' # Before logistic recalibration
-#' calibrationPlot(hazOrg, testDataLong = valSet_long,
+#' calPlot(hazOrg, testDataLong = valSet_long,
 #' weights=valSet_long$subDistWeights)
 #' # After logistic recalibration
-#' calibrationPlot(hazRecal, testDataLong = valSet_long,
+#' calPlot(hazRecal, testDataLong = valSet_long,
 #' weights=valSet_long$subDistWeights)
 #' 
 #' @export estRecal
@@ -436,7 +163,24 @@ estRecal <- function(testLinPred, testDataLong, weights = NULL) {
     
     # Fit logistic re-calibration method with one event
     mergedDat <- data.frame(testDataLong, linPred = testLinPred)
-    glmRecal <- glm(formula=y ~ linPred, data = mergedDat, family = binomial(), weights = weights)
+    glmRecal <- glm(formula=y ~ linPred, data = mergedDat, family = binomial(), 
+                    weights = weights)
+    
+    ############################
+    # Inference
+    
+    # Test1: alpha=0 and beta=0
+    glm_alpha0_beta1 <- glm(formula=y ~ 0, data = mergedDat, family = binomial(), 
+                            weights = weights, offset=testLinPred)
+    attr(glmRecal, "Test1") <- lmtest::lrtest(glm_alpha0_beta1, glmRecal)
+    
+    # Test2: alpha=0 | beta=1
+    glm_beta1 <- glm(formula=y ~ 1, data = mergedDat, family = binomial(), 
+                            weights = weights, offset=testLinPred)
+    attr(glmRecal, "Test2") <- lmtest::lrtest(glm_alpha0_beta1, glm_beta1)
+    
+    # Test3: beta=1 | alpha
+    attr(glmRecal, "Test3") <- lmtest::lrtest(glm_beta1, glmRecal)
     return(glmRecal)
     
   } else{
@@ -446,11 +190,41 @@ estRecal <- function(testLinPred, testDataLong, weights = NULL) {
     names(mergedDat) <- gsub(".", "", names(mergedDat), fixed = TRUE)
     
     # Fit logistic recalibration model
-    formulaCreate <- formula(paste("cbind(", paste(paste("e", 0:dim(testLinPred)[2], sep = ""), collapse = ","),
-                                   ") ~ ", 
-                                   paste(tail(names(mergedDat), dim(testLinPred)[2]), collapse = " + ", sep = "") ))
-    vglmRecal <- vglm(formula = formulaCreate, data = mergedDat, 
+    formulaCreate <- formula(paste("cbind(", paste(
+      paste("e", 0:dim(testLinPred)[2], sep = ""), collapse = ","), ") ~ ", 
+      paste(tail(names(mergedDat), dim(testLinPred)[2]), collapse = " + ", 
+            sep = "") ))
+    vglmRecal <- VGAM::vglm(formula = formulaCreate, data = mergedDat, 
                       family = multinomial(refLevel = "e0"), weights = weights)
+
+    # Test1: alpha=0 and beta=0
+    colNames_x <- eval(parse(text=paste("c(", paste(
+      paste("'e", 0:dim(testLinPred)[2], "'", sep = ""), collapse = ","), ")")))
+    probMat <- matrix(1/length(colNames_x), nrow=dim(testLinPred)[1], 
+                      ncol=length(colNames_x))
+    logLik_alpha0_beta1 <- sum(VGAM::dmultinomial(
+      x=testDataLong[, colNames_x], size=1, prob=probMat, log=TRUE))
+    testStat <- 2*(logLik(vglmRecal)-logLik_alpha0_beta1)
+    pValue <- 1-pchisq(q=testStat, df=2)
+    attr(vglmRecal, "Test1") <- c(lrTestStat=testStat, pValue=pValue)
+    
+    # Test2: alpha=0 | beta=1
+    offsetMat <- as.matrix(mergedDat[, tail(names(mergedDat), 
+                                            dim(testLinPred)[2])])
+    formulaCreate1 <- formula(paste("cbind(", paste(paste(
+      "e", 0:dim(testLinPred)[2], sep = ""), collapse = ","),
+                                    ") ~ ", 1 ))
+    vglm_beta1 <- VGAM::vglm(formula = formulaCreate1, data = mergedDat, 
+                              family = multinomial(refLevel = "e0"), 
+                              weights = weights, offset=offsetMat)
+    testStat <- 2*(logLik(vglm_beta1)-logLik_alpha0_beta1)
+    pValue <- 1-pchisq(q=testStat, df=1)
+    attr(vglmRecal, "Test2") <- c(lrTestStat=testStat, pValue=pValue)
+    
+    # Test3: beta=1 | alpha
+    testStat <- 2*(logLik(vglmRecal)-logLik(vglm_beta1))
+    pValue <- 1-pchisq(q=testStat, df=1)
+    attr(vglmRecal, "Test3") <- c(lrTestStat=testStat, pValue=pValue)
     return(vglmRecal)
     
   }
@@ -495,26 +269,26 @@ estRecal <- function(testLinPred, testDataLong, weights = NULL) {
 #' At normal circumstances a covariate free model for the censoring weights is
 #' sufficient.
 #' 
-#' @param dataShort Original data in short format ("class data.frame")
-#' @param trainIndices List of indices used for training data sets ("class list").
+#' @param dataShort Original data in short format (class "data.frame")
+#' @param trainIndices List of indices used for training data sets (class "list").
 #' E. g. if a 10-fold cross validation should be conducted, then the list
-#' should have length 10 and in each element are the training indices ("integer vector").
+#' should have length 10 and in each element are the training indices (class "integer").
 #' @param survModelFormula Gives the specified relationship of discrete
-#' response and covariates ("class formula"). The formula is designed, that the intercepts for
+#' response and covariates (class "formula"). The formula is designed, that the intercepts for
 #' the time dependent base line hazards are always included. Therefore only
-#' covariates should be given in this formula ("class "formula").
-#' @param linkFunc Specifies the desired link function in use of generalized,
-#' linear models ("character vector").
+#' covariates should be given in this formula (class "formula").
+#' @param linkFunc Specifies the desired link function of the generalized,
+#' linear models (class "character").
 #' @param eventColumn Gives the column name of the event indicator (1=observed,
-#' 0=censored) ("character vector").
+#' 0=censored) (class "character").
 #' @param idColumn Gives the column name of the identification number of each
-#' person ("character vector").
+#' person (class "character").
 #' Default NULL means, that each row equals one person (no repeated measurements).
 #' @return Numeric vector of brier scores for each person in the original data.
-#' @note It is assumed that all time points up to the last interval [a_q, Inf)
+#' @note It is assumed that all time points up to the last observed interval \eqn{\left[ a_{q-1}, a_q \right)}
 #' are available in short format. If not already present, these can be added
 #' manually.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link{adjDevResidGlm}}, \code{\link{devResid}},
@@ -644,7 +418,8 @@ brierScore <- function (dataShort, trainIndices, survModelFormula, linkFunc = "l
 # Input
 # timepoint: Discrete time interval given that the false positive rate is evaluated (integer scalar)
 # dataShort: Original data. Should be in format data.frame()
-# trainIndices: List of Indices from original data used for training (list of integer vectors). 
+# trainIndices: List of Indices from original data used for training (class "list").
+# List objects are of class "integer".
 # The length of the list is equal to the number of cross valdiation samples
 # survModelFormula: Formula of the survival model
 # censModelFormula: Formula of the censoring model. Normally this is done without covariates
@@ -654,8 +429,8 @@ brierScore <- function (dataShort, trainIndices, survModelFormula, linkFunc = "l
 
 # Output
 # data.frame with columns
-# cutoff: Cut off values of the linear predictor (numeric vector)
-# fpr: False positive rate (numeric vector)
+# cutoff: Cut off values of the linear predictor (class "numeric")
+# fpr: False positive rate (class "numeric")
 
 
 
@@ -673,27 +448,27 @@ brierScore <- function (dataShort, trainIndices, survModelFormula, linkFunc = "l
 #' 
 #' 
 #' @param timepoint Discrete time interval given that the false positive rate
-#' is evaluated ("integer vector").
-#' @param dataShort Original data in short format ("class data.frame").
+#' is evaluated (class "integer").
+#' @param dataShort Original data in short format (class "data.frame").
 #' @param trainIndices List of Indices from original data used for training
-#' ("class list"). The length of the list is equal to the number of
+#' (class "list"). The length of the list is equal to the number of
 #' cross validation samples.
-#' @param survModelFormula Formula of the discrete survival model ("class formula"). It is used
+#' @param survModelFormula Formula of the discrete survival model (class "formula"). It is used
 #' in a generalized, linear model.
-#' @param censModelFormula Formula of the censoring model ("class formula"). It is used in a
+#' @param censModelFormula Formula of the censoring model (class "formula"). It is used in a
 #' generalized, linear model. Usually this is done without covariates.
-#' @param linkFunc Link function of the generalized, linear model ("character vector").
-#' @param idColumn Name of the column with identification numbers of persons("character vector").
+#' @param linkFunc Link function of the generalized, linear model (class "character").
+#' @param idColumn Name of the column with identification numbers of persons (class "character").
 #' Default NULL means, that each row equals one person (no repeated
 #' measurements).
-#' @param timeAsFactor Should the time intervals be coded as factor ("logical vector")? Default is
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? Default is
 #' to use factor. If the argument is false, the column is coded as numeric.
 #' @return List with objects \itemize{ \item{Output} Data frame with two
 #' columns: \emph{cutoff} gives the different marker values and \emph{tpr} the true
 #' positive rates \item{Input} A list of given argument input values (saved for
 #' reference). In addition there is the list element \code{orderMarker}, which
 #' gives the indices of the marker values in increasing order. }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link[caret]{createDataPartition}}, \code{\link{glm}}
@@ -942,9 +717,9 @@ tprUno <- function(timepoint, dataShort, trainIndices, survModelFormula, censMod
 }
 
 #' @rdname tprUno
-#' @param x Object of class "discSurvTprUno" ("class discSurvTprUno")
-#' @param \dots Additional arguments to the print function
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvTprUno"
+#' @param \dots Specification of additional arguments in function \code{\link[base]{print}}.
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvTprUno
 #' @noRd
@@ -954,20 +729,6 @@ print.discSurvTprUno <- function (x, ...) {
     x$Output[, "tpr"] <- round(x$Output[, "tpr"], 4)
   } 
   print(x$Output, ...)
-}
-
-#' @rdname tprUno
-#' @param x Object of class "discSurvTprUno" ("class discSurvTprUno")
-#' @param \dots Additional arguments to the plot function
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @keywords internal
-#' @method plot discSurvTprUno
-#' @noRd
-plot.discSurvTprUno <- function (x, ...) {
-  if(any(is.na(x$Output [, "tpr"]))) {
-    return("No plot available, because there are missing values in tpr!")
-  }
-  plot(x = x$Output [, "cutoff"], y = x$Output [, "tpr"], xlab = "Cutoff", ylab = "Tpr", las = 1, type = "l", main = paste("Tpr(c, t=", x$Input$timepoint, ")", sep = ""), ...)
 }
 
 ###########################
@@ -1002,13 +763,13 @@ plot.discSurvTprUno <- function (x, ...) {
 #' validation version \code{\link{tprUno}}.
 #' 
 #' @param timepoint Gives the discrete time interval of which the tpr is
-#' evaluated ("numeric vector").
+#' evaluated (class "numeric").
 #' @param marker Gives the predicted values of the linear predictor of a
-#' regression model ("numeric vector"). May also be on the response scale.
-#' @param testTime Time intervals in the test data ("integer vector").
-#' @param testEvent Event indicators in the test data ("binary vector").
-#' @param trainTime Time intervals in the training data ("integer vector").
-#' @param trainEvent Event indicators in the training data ("binary vector").
+#' regression model (class "numeric"). May also be on the response scale.
+#' @param testTime Time intervals in the test data (class "integer").
+#' @param testEvent Event indicators in the test data (binary vector).
+#' @param trainTime Time intervals in the training data (class "integer").
+#' @param trainEvent Event indicators in the training data (binary vector).
 #' @return List with objects \itemize{ \item{Output} Data frame with two columns:
 #' \emph{cutoff} gives the different marker values and \emph{fpr} the false positive
 #' rates \item{Input} A list of given argument input values (saved for
@@ -1018,8 +779,8 @@ plot.discSurvTprUno <- function (x, ...) {
 #' \code{orderMarker}, which gives the indices of the marker values in
 #' increasing order. }
 #' @note It is assumed that all time points up to the last observed interval
-#' [a_{q-1}, a_q) are available.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' \eqn{\left[ a_{q-1}, a_q \right)} are available.
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link[caret]{createDataPartition}}, \code{\link{glm}}
@@ -1258,7 +1019,7 @@ tprUnoShort <- function (timepoint, marker, testTime, testEvent, trainTime, trai
 # Input
 # timepoint: Discrete time interval given that the false positive rate is evaluated (integer scalar)
 # dataSet: Original data. Should be in format data.frame()
-# trainIndices: List of Indices from original data used for training (list of integer vectors). 
+# trainIndices: List of Indices from original data used for training (class "list"). 
   # The length of the list is equal to the number of cross valdiation samples
 # survModelFormula: Formula of the survival model
 # censModelFormula: Formula of the censoring model. Normally this is done without covariates
@@ -1268,8 +1029,8 @@ tprUnoShort <- function (timepoint, marker, testTime, testEvent, trainTime, trai
 
 # Output
 # data.frame with columns
-  # cutoff: Cut off values of the linear predictor (numeric vector)
-  # fpr: False positive rate (numeric vector)
+  # cutoff: Cut off values of the linear predictor (class "numeric")
+  # fpr: False positive rate (class "numeric")
 
 
 #' @name fprUno
@@ -1282,19 +1043,19 @@ tprUnoShort <- function (timepoint, marker, testTime, testEvent, trainTime, trai
 #' 
 #' @param timepoint Discrete time interval given that the false positive rate
 #' is evaluated ("integer scalar").
-#' @param dataShort Original data in short format ("class data.frame").
+#' @param dataShort Original data in short format (class "data.frame").
 #' @param trainIndices List of Indices from original data used for training
-#' ("vector list"). The length of the list is equal to the number of
+#' (class "list"). The length of the list is equal to the number of
 #' cross validation samples.
-#' @param survModelFormula Formula of the discrete survival model("class formula"). It is used
+#' @param survModelFormula Formula of the discrete survival model (class "formula"). It is used
 #' in a generalized, linear model.
-#' @param censModelFormula Formula of the censoring model("class formula"). It is used in a
+#' @param censModelFormula Formula of the censoring model (class "formula"). It is used in a
 #' generalized, linear model. Usually this is done without covariates.
-#' @param linkFunc Link function of the generalized, linear model("character vector").
-#' @param idColumn Name of the column with identification numbers of persons("character vector").
+#' @param linkFunc Link function of the generalized, linear model (class "character").
+#' @param idColumn Name of the column with identification numbers of persons (class "character").
 #' Default NULL means, that each row equals one person (no repeated
 #' measurements).
-#' @param timeAsFactor Should the time intervals be coded as factor("logical vector")? Default is
+#' @param timeAsFactor Should the time intervals be coded as factor (class "logical")? Default is
 #' to use factor. If the argument is false, the column is coded as numeric.
 #' @return \itemize{ \item{Output} List with objects: \itemize{ \item{Output}
 #' Data frame with two columns: \emph{cutoff} gives the different marker values and
@@ -1302,7 +1063,7 @@ tprUnoShort <- function (timepoint, marker, testTime, testEvent, trainTime, trai
 #' values (saved for reference). In addition there is the list element
 #' \code{orderMarker}, which gives the indices of the marker values in
 #' increasing order.  } }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link[caret]{createDataPartition}}, \code{\link{glm}}
@@ -1476,8 +1237,8 @@ fprUno <- function(timepoint, dataShort, trainIndices, survModelFormula, censMod
 }
 
 #' @rdname fprUno
-#' @param x Object of class "discSurvFprUno"("class discSurvFprUno")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvFprUno"
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvFprUno
 #' @noRd
@@ -1487,20 +1248,6 @@ print.discSurvFprUno <- function (x, ...) {
     x$Output[, "fpr"] <- round(x$Output[, "fpr"], 4)
   } 
   print(x$Output, ...)
-}
-
-#' @rdname fprUno
-#' @param x Object of class "discSurvFprUno"("class discSurvFprUno")
-#' @param \dots Additional arguments to S3 methods.
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @keywords internal
-#' @method plot discSurvFprUno
-#' @noRd
-plot.discSurvFprUno <- function (x, ...) {
-  if(any(is.na(x$Output [, "fpr"]))) {
-    return("No plot available, because there are missing values in tpr!")
-  }
-  plot(x = x$Output [, "cutoff"], y = x$Output [, "fpr"], xlab = "Cutoff", ylab = "Fpr", las = 1, type = "l", main = paste("Fpr(c, t=", x$Input$timepoint, ")", sep = ""), ...)
 }
 
 #######################
@@ -1522,10 +1269,10 @@ plot.discSurvFprUno <- function (x, ...) {
 #' validation version \code{\link{fprUno}}.
 #' 
 #' @param timepoint Gives the discrete time interval of which the fpr is
-#' evaluated ("numeric vector").
+#' evaluated (class "numeric").
 #' @param marker Gives the predicted values of the linear predictor of a
-#' regression model ("numeric vector"). May also be on the response scale.
-#' @param testTime New time intervals in the test data ("integer vector").
+#' regression model (class "numeric"). May also be on the response scale.
+#' @param testTime New time intervals in the test data (class "integer").
 #' @return \itemize{ \item{Output} A list with objects: \itemize{ \item{Output}
 #' Data frame with two columns: "cutoff" gives the different marker values and
 #' \emph{fpr} the false positive rates \item{Input} A list of given argument input
@@ -1533,8 +1280,8 @@ plot.discSurvFprUno <- function (x, ...) {
 #' \code{orderMarker}, which gives the indices of the marker values in
 #' increasing order.  } }
 #' @note It is assumed that all time points up to the last observed interval
-#' [a_{q-1}, a_q) are available.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' \eqn{\left[ a_{q-1}, a_q \right)} are available.
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link[caret]{createDataPartition}}, \code{\link{glm}}
@@ -1662,7 +1409,7 @@ fprUnoShort <- function (timepoint, marker, testTime) {
 
 
 
-#' Area under the Curve Estimation
+#' Area under the Curve
 #' 
 #' Estimates the time dependent area under the curve given calculated true
 #' positive rate and false positive rate. Both objects ("tprObj", "fprObj") and
@@ -1673,14 +1420,14 @@ fprUnoShort <- function (timepoint, marker, testTime) {
 #' 
 #' The auc is estimated by numerical integration of the ROC curve.
 #' 
-#' @param tprObj Object of class "discSurvTprUno"("class discSurvTprUno"). See function
+#' @param tprObj Object of class "discSurvTprUno". See function
 #' \code{\link{tprUno}}
-#' @param fprObj Object of class "discSurvFprUno"("class discSurvFprUno"). See function
+#' @param fprObj Object of class "discSurvFprUno". See function
 #' \code{\link{fprUno}}
 #' @return \itemize{ \item{Output} A list with objects: \itemize{ \item{Output}
 #' Named numeric vector with auc value \item{Input} A list of given argument
 #' input values (saved for reference) } }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @seealso \code{\link{tprUno}}, \code{\link{fprUno}}
@@ -1782,8 +1529,8 @@ fprUnoShort <- function (timepoint, marker, testTime) {
 aucUno <- function (tprObj, fprObj) {
   
   # Input checks
-  if(class(tprObj) != "discSurvTprUno") {stop("This object has not the appropriate class! Please specify an object of class *discSurvTprUno*.")}
-  if(class(fprObj) != "discSurvFprUno") {stop("This object has not the appropriate class! Please specify an object of class *discSurvFprUno*.")}
+  if( !identical(class(tprObj), "discSurvTprUno") ) {stop("This object has not the appropriate class! Please specify an object of class *discSurvTprUno*.")}
+  if( !identical(class(fprObj), "discSurvFprUno") ) {stop("This object has not the appropriate class! Please specify an object of class *discSurvFprUno*.")}
   if(tprObj$Input$Short != fprObj$Input$Short) {stop("Tpr and fpr were computed using different functions! Please ensure that both are estimated either by the cross validated version or the short version.")}
   if(!tprObj$Input$Short) {
     InputCheck <- identical(tprObj$Input, fprObj$Input)
@@ -1818,40 +1565,13 @@ aucUno <- function (tprObj, fprObj) {
 }
 
 #' @rdname aucUno
-#' @param x Object of class "discSurvAdjDevResid"("class discSurvAdjDevResid")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvAdjDevResid"
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvAucUno
 #' @noRd
 print.discSurvAucUno <- function (x, ...) {
   print(round(x$Output, 4))
-}
-
-#' @rdname aucUno
-#' @param x Object of class "discSurvAucUno"("class discSurvAdjDevResid")
-#' @param \dots Additional arguments to S3 methods.
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @keywords internal
-#' @method plot discSurvAucUno
-#' @noRd
-plot.discSurvAucUno <- function (x, ...) {
-  
-  # In the short case exclude observations with test times not available
-  # in training times
-  tprVal <- x$Input$tprObj$Output [, "tpr"]
-  if(x$Input$tprObj$Input$Short) {
-    fprVal <- x$Input$fprObj$Output [ x$Input$tprObj$Input$selectInd[
-      x$Input$tprObj$Input$orderMarker], "fpr"]
-  } else{
-    fprVal <- x$Input$fprObj$Output [, "fpr"]
-  }
-  
-  if(any(is.na(tprVal)) | any(is.na(fprVal))) {
-    return("No plot available, because either tprVal or fprVal contains missing values!")
-  }
-  plot(x = fprVal, y = tprVal, xlab = "Fpr", ylab = "Tpr", las = 1, type = "l", 
-       main = paste("ROC(c, t=", x$Input$tprObj$Input$timepoint, ")", sep = ""), ...)
-  lines(x = seq(0, 1, length.out = 500), y = seq(0, 1, length.out = 500), lty = 2)
 }
 
 ########################################
@@ -1880,17 +1600,16 @@ plot.discSurvAucUno <- function (x, ...) {
 #' The algorithm extracts all necessary information of the auc object (e. g.
 #' marginal probabilities and survival functions).
 #' 
-#' @param aucObj Object of class "discSurvAucUno"("class discSurvAucUno"). This object is created using
+#' @param aucObj Object of class "discSurvAucUno". This object is created using
 #' the function \code{\link{aucUno}}.
 #' @param printTimePoints Should messages be printed for each calculation of a
-#' discrete time interval? ("logical vector") Default is FALSE.
-#' @return List with objects \itemize{ \item{Output} Concordance index (named
-#' numeric vector) \item{Input} List with all input arguments (saved for
-#' reference) }
+#' discrete time interval? (class "logical") Default is FALSE.
+#' @return List with objects \itemize{ \item{Output} Concordance index (class "numeric) 
+#' \item{Input} List with all input arguments that are saved for reference. }
 #' @note It is assumed that all time points up to the last observed interval
-#' [a_{q-1}, a_q) are available. If not already present, these can be added
+#' \eqn{\left[ a_{q-1}, a_q \right)} are available. If not already present, these can be added
 #' manually.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' 
 #' Matthias Schmid \email{matthias.schmid@@imbie.uni-bonn.de}
 #' @references 
@@ -1952,7 +1671,7 @@ plot.discSurvAucUno <- function (x, ...) {
 concorIndex <- function (aucObj, printTimePoints = FALSE) {
 
   # Input checks
-  if(class(aucObj) != "discSurvAucUno") {stop("This object has not the appropriate class! Please specify an object of class *discSurvAucUno*.")}
+  if( !identical(class(aucObj), "discSurvAucUno") ) {stop("This object has not the appropriate class! Please specify an object of class *discSurvAucUno*.")}
 
   if(aucObj$Input$tprObj$Input$Short) {
     
@@ -1964,22 +1683,32 @@ concorIndex <- function (aucObj, printTimePoints = FALSE) {
     trainEvent <- aucObj$Input$tprObj$Input$trainEvent
     MaxTime <- max(trainTime)-1
     AUCalltime <- vector("numeric", MaxTime)
+    tprAllTime <- vector("list", MaxTime)
+    fprAllTime <- vector("list", MaxTime)
+    aucObjAllTime <- vector("list", MaxTime)
     for(i in 1:MaxTime) {
-      tempTPR <- tprUnoShort (timepoint = i, marker = marker, testTime = newTime, testEvent = newEvent, 
+      tempTPR <- tprUnoShort(timepoint = i, marker = marker, testTime = newTime, testEvent = newEvent, 
                               trainTime = trainTime, trainEvent = trainEvent)
-      tempFPR <- fprUnoShort (timepoint = i, marker = marker, testTime = newTime)
-      AUCalltime [i] <- as.numeric(aucUno (tprObj = tempTPR, fprObj = tempFPR)$Output)
+      tempFPR <- fprUnoShort(timepoint = i, marker = marker, testTime = newTime)
+      
+      tempAUC <- aucUno(tprObj = tempTPR, fprObj = tempFPR)
+      tprAllTime[[i]] <- tempTPR
+      fprAllTime[[i]] <- tempFPR
+      aucObjAllTime[[i]] <- tempAUC
+      AUCalltime[i] <- as.numeric(tempAUC$Output)
       if(printTimePoints) {cat("Progress:", round(i/MaxTime*100, 2), "%;", "Timepoint =", i, "\n")}
     }
 
     # Estimate nonparametric survival function S(T=t) and marginal probabilities P(T=t)
-    tempLifeTab <- lifeTable(dataShort = data.frame(trainTime = trainTime, trainEvent = trainEvent), timeColumn = "trainTime", eventColumn = "trainEvent")
+    tempLifeTab <- lifeTable(dataShort = data.frame(
+      trainTime = trainTime, trainEvent = trainEvent), 
+      timeColumn = "trainTime", eventColumn = "trainEvent")
     MargHaz <- tempLifeTab [[1]] [, "hazard"]
     MargSurv <- estSurv(MargHaz)
     MargProb <- estMargProb(MargHaz)
   }
   
-  else {
+  else{
 
     # Estimate AUC for all t
     MaxTime <- max(aucObj$Input$tprObj$Input$dataSet [, 
@@ -1992,15 +1721,25 @@ concorIndex <- function (aucObj, printTimePoints = FALSE) {
     IdColumn <- aucObj$Input$tprObj$Input$idColumn
     timeAsFactor <- aucObj$Input$tprObj$Input$timeAsFactor
     AUCalltime <- vector("numeric", MaxTime)
+    tprAllTime <- vector("list", MaxTime)
+    fprAllTime <- vector("list", MaxTime)
+    aucObjAllTime <- vector("list", MaxTime)
     for(i in 1:MaxTime) {
       tempTPR <- tprUno(timepoint = i, dataShort = DataSet, 
                          trainIndices = TrainIndices, 
-                         survModelFormula = SurvModelFormula, censModelFormula = CensModelFormula, linkFunc = LinkFunc, idColumn = IdColumn, timeAsFactor = timeAsFactor)
+                         survModelFormula = SurvModelFormula, 
+                        censModelFormula = CensModelFormula, linkFunc = LinkFunc, 
+                        idColumn = IdColumn, timeAsFactor = timeAsFactor)
       tempFPR <- fprUno(timepoint = i, dataShort = DataSet, 
                          trainIndices = TrainIndices, 
-                         survModelFormula = SurvModelFormula, censModelFormula = CensModelFormula, linkFunc = LinkFunc, idColumn = IdColumn, timeAsFactor = timeAsFactor)
-      AUCalltime [i] <- as.numeric(aucUno (tprObj = tempTPR, 
-                                           fprObj = tempFPR)$Output)
+                         survModelFormula = SurvModelFormula, 
+                        censModelFormula = CensModelFormula, linkFunc = LinkFunc, 
+                        idColumn = IdColumn, timeAsFactor = timeAsFactor)
+      tempAUC <- aucUno(tprObj = tempTPR, fprObj = tempFPR)
+      AUCalltime[i] <- as.numeric(tempAUC$Output)
+      tprAllTime[[i]] <- tempTPR
+      fprAllTime[[i]] <- tempFPR
+      aucObjAllTime[[i]] <- tempAUC
       if(printTimePoints) {cat("Progress:", round(i/MaxTime*100, 2), "%;", "Timepoint =", i, "\n")}
     }
   
@@ -2010,7 +1749,8 @@ concorIndex <- function (aucObj, printTimePoints = FALSE) {
                                         timeColumn = as.character(
                                           SurvModelFormula) [2], 
                                         eventColumn = as.character(
-                                          CensModelFormula) [2], idColumn = IdColumn, timeAsFactor = timeAsFactor)
+                                          CensModelFormula) [2], 
+                                       idColumn = IdColumn, timeAsFactor = timeAsFactor)
     }
     else {
       TrainLongFull <- dataLong(dataShort = DataSet, 
@@ -2021,6 +1761,7 @@ concorIndex <- function (aucObj, printTimePoints = FALSE) {
                                  timeAsFactor = timeAsFactor)
     }
     
+    # Training data
     # Estimate marginal survival probability with glm
     MargFormula <- y ~ timeInt
     MargFit <- glm (formula = MargFormula, data = TrainLongFull, 
@@ -2053,15 +1794,20 @@ concorIndex <- function (aucObj, printTimePoints = FALSE) {
     sum( weights1[-length(weights1)][AUCind] )
   names(Concor) <- "C*"
   names(AUCalltime) <- paste("AUC(t=", 1:MaxTime, "|x)", sep = "")
-  Output <- list(Output = Concor, Input = list(aucObj = aucObj, AUC = AUCalltime, 
-                                           MargProb = MargProb, MargSurv = MargSurv))
+  Output <- list(Output = Concor, 
+                 tprAllTime=tprAllTime, 
+                 fprAllTime=fprAllTime, 
+                 aucAllTime=aucObjAllTime,
+                 MargProb = MargProb,
+                 MargSurv = MargSurv,
+                 Input = list(aucObj = aucObj, printTimePoints = printTimePoints))
   class(Output) <- "discSurvConcorIndex"
   return(Output)
 }
 
 #' @rdname concorIndex
-#' @param x Object of class "discSurvConcorIndex"("class discSurvConcorIndex")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvConcorIndex"
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvConcorIndex
 #' @noRd
@@ -2070,21 +1816,21 @@ print.discSurvConcorIndex <- function (x, ...) {
 }
 
 #' @rdname concorIndex
-#' @param object Object of class "discSurvConcorIndex"("class discSurvConcorIndex")
-#' @param \dots Additional arguments to S3 methods
+#' @param object Object of class "discSurvConcorIndex"
+#' @param \dots Specification of additional arguments in function \code{\link[base]{print}}.
 # #' @author Thomas Welchowski
 #' @keywords internal
 #' @method summary discSurvConcorIndex
 #' @noRd
 summary.discSurvConcorIndex <- function (object, ...) {
   cat("Concordance: Should be higher than 0.5 (random assignment)", "\n")
-  print(round(object$Output, 4))
+  print(round(object$Output, 4), ...)
   cat("\n", "AUC(t): Should be higher than 0.5 for all time points (random assignment)", "\n")
-  print(round(object$Input$AUC, 4))
+  print(round(object$Input$AUC, 4), ...)
   cat("\n", "Marginal P(T=t) without covariates (used in weighting)", "\n")
-  print(round(object$Input$MargProb, 4))
+  print(round(object$Input$MargProb, 4), ...)
   cat("\n", "Marginal S(T=t) without covariates (used in weighting)", "\n")
-  print(round(object$Input$MargSurv, 4))
+  print(round(object$Input$MargSurv, 4), ...)
 }
 
 ######################
@@ -2097,7 +1843,6 @@ summary.discSurvConcorIndex <- function (object, ...) {
 # 
 # Problems with this function:
 # - Survival function for censoring process is only evaluated with training data!
-# - 
 # - Function is too complex! Should be simplified! 
 # 
 # predErrDisc <- function(timepoints, dataSet, trainIndices, survModelFormula, censModelFormula, linkFunc="logit", idColumn=NULL) {
@@ -2190,7 +1935,8 @@ summary.discSurvConcorIndex <- function (object, ...) {
 #     
 #     # 4. Fit censoring model on training data in long format
 #     CensnewFormula <- update(censModelFormula, yCens ~ timeInt + .)
-#     CensFit <- glm (formula=CensnewFormula, data=TrainLong, family=binomial(link=linkFunc), control=glm.control(maxit=2500))
+#     CensFit <- glm (formula=CensnewFormula, data=TrainLong, 
+#     family=stats::binomial(link=linkFunc), control=glm.control(maxit=2500))
 #     
 #     # 5. Estimate censoring survival curves inputs on test data
 #     # Exclude cases with new factor levels in test data in long format
@@ -2227,7 +1973,8 @@ summary.discSurvConcorIndex <- function (object, ...) {
 #     
 #     # 7. Estimate survival function inputs on test data
 #     SurvnewFormula <- update(survModelFormula, y ~ timeInt + .)
-#     SurvFit <- glm (formula=SurvnewFormula, data=TrainLong, family=binomial(link=linkFunc), control=glm.control(maxit=2500))
+#     SurvFit <- glm (formula=SurvnewFormula, data=TrainLong, 
+#     family=stats::binomial(link=linkFunc), control=glm.control(maxit=2500))
 #     oneMinusLambdaSurvList [[i]] <- 1 - predict(SurvFit, TestLong, type="response")
 #   }
 #   
@@ -2306,29 +2053,13 @@ summary.discSurvConcorIndex <- function (object, ...) {
 # }
 
 #' @rdname predErrCurve
-#' @param x Object of class "discSurvPredErrDisc"("class discSurvPredErrDisc")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvPredErrDisc"
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords survival
 #' @method print discSurvPredErrDisc
 #' @export
 print.discSurvPredErrDisc <- function (x, ...) {
   print(round(x$Output$predErr, 4))
-}
-
-#' @rdname predErrCurve
-#' @param x Object of class "discSurvPredErrDisc"("class discSurvPredErrDisc")
-#' @param \dots Additional arguments to S3 methods.
-# #' @author Thomas Welchowski
-#' @keywords survival
-#' @method plot discSurvPredErrDisc
-#' @export
-plot.discSurvPredErrDisc <- function (x, ...) {
-  
-  plot(x = x$Input$timepoints, y = round(x$Output$predErr, 4), 
-       xlab = "Time intervals", main = "Prediction error curve", ylab = "Value",
-       type = "l", lty = 1, las = 1, ylim = c(0, 0.3), ...)
-  abline(h = 0.25, lty = 2)
-
 }
 
 #####################################
@@ -2337,7 +2068,7 @@ plot.discSurvPredErrDisc <- function (x, ...) {
 
 
 
-#' Prediction Error Curves
+#' Prediction Error Curve
 #' 
 #' Estimates prediction error curves of arbitrary discrete survival prediction models. 
 #' In prediction error curves the estimated and observed survival functions are
@@ -2346,26 +2077,29 @@ plot.discSurvPredErrDisc <- function (x, ...) {
 #' The prediction error curves should be smaller than 0.25 for all time points,
 #' because this is equivalent to a random assignment error.
 #' 
-#' @param timepoints Vector of the number of discrete time intervals ("integer vector").
-#' @param estSurvList List of persons in the test data ("class list"). Each element contains a
-#' estimated survival functions of all given time points ("numeric vector").
-#' @param testTime Discrete survival times in the test data ("numeric vector").
-#' @param testEvent Univariate event indicator in the test data ("binary vector").
+#' @param hazards Predicted discrete hazards in the test data (class "numeric").
+#' @param timepoints Vector of discrete time intervals on which the prediction error curve is calculated (class "integer").
+#' @param testTime Discrete survival times in the test data (class "numeric").
+#' @param testEvent Univariate event indicator in the test data (binary vector).
 #' @param trainTime Numeric vector of discrete survival times in the training
-#' data ("numeric vector").
+#' data (class "numeric").
 #' @param trainEvent Integer vector of univariate event indicator in the
-#' training data("integer vector").
+#' training data (class "integer").
+#' @param testObjLong Independent observation identification numbers of 
+#' test data in long format (integer vector). 
+#' For example in medicine, this would be patient IDs. 
+#' Each patient should have a unique identifier.
 #' @return \itemize{ \item{List} List with objects: \itemize{ \item{Output} List
 #' with two components \itemize{ \item{predErr} Numeric vector with estimated
 #' prediction error values.  Names give the evaluation time point.
 #' \item{weights} List of weights used in the estimation. Each list component
 #' gives the weights of a person in the test data.  } \item{Input} A list of
 #' given argument input values (saved for reference) } }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @seealso \code{\link[mgcv]{gam}}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
+#' @seealso \code{\link{intPredErr}}, \code{\link{predErrCurveCompRisks}}
 #' @references 
-#' \insertRef{laanUniCensor}{discSurv} \cr\cr
-#' \insertRef{gerdsConsisEst}{discSurv}
+#' \insertRef{gerdsConsisEst}{discSurv} \cr\cr
+#' \insertRef{laanUniCensor}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -2400,22 +2134,21 @@ plot.discSurvPredErrDisc <- function (x, ...) {
 #' 
 #' gamFit <- gam (formula = y ~ s(timeInt) + age + logwage, data = LongTrain, family = binomial())
 #' 
-#' # Estimate survival function of each person in the test data
-#' oneMinusPredHaz <- 1 - predict(gamFit, newdata = LongTest, type = "response")
-#' predSurv <- aggregate(oneMinusPredHaz ~ obj, data = LongTest, FUN = cumprod)
+#' # Predict hazard rates on test data
+#' predHaz <- predict(gamFit, newdata = LongTest, type = "response")
 #' 
 #' # Prediction error in first interval
-#' tryPredErrDisc1 <- predErrCurve (timepoints = 1, 
-#' estSurvList = predSurv [[2]], testTime = TestUnempDur$spell,
+#' tryPredErrDisc1 <- predErrCurve(hazards=predHaz, timepoints = 1, 
+#' testTime = TestUnempDur$spell,
 #' testEvent=TestUnempDur$censor1, trainTime = TrainUnempDur$spell,
-#'  trainEvent=TrainUnempDur$censor1)
+#'  trainEvent=TrainUnempDur$censor1, testObjLong=LongTest$obj)
 #' tryPredErrDisc1
 #' 
 #' # Prediction error of the 2. to 10. interval
-#' tryPredErrDisc2 <- predErrCurve (timepoints = 2:10,
-#' estSurvList = predSurv [[2]], testTime = TestUnempDur$spell,
+#' tryPredErrDisc2 <- predErrCurve(hazards=predHaz, timepoints = 2:10,
+#' testTime = TestUnempDur$spell,
 #' testEvent = TestUnempDur$censor1, trainTime = TrainUnempDur$spell,
-#' trainEvent = TrainUnempDur$censor1)
+#' trainEvent = TrainUnempDur$censor1, testObjLong=LongTest$obj)
 #' tryPredErrDisc2
 #' plot(tryPredErrDisc2)
 #' 
@@ -2428,28 +2161,35 @@ plot.discSurvPredErrDisc <- function (x, ...) {
 #' rfFit <- ranger(formula = y ~ timeInt + age + logwage, data = LongTrainRF,
 #' probability = TRUE)
 #' 
-#' # Estimate survival function of each person in the test data
-#' oneMinusPredHaz <- 1 - predict(rfFit, data = LongTest)$predictions[, 2]
-#' predSurv <- aggregate(oneMinusPredHaz ~ obj, data = LongTest, FUN = cumprod)
+#' # Predict hazards on test data
+#' predHaz <- predict(rfFit, data = LongTest)$predictions[, 2]
 #' 
 #' # Prediction error in first interval
-#' tryPredErrDisc1 <- predErrCurve (timepoints = 1, 
-#' estSurvList = predSurv [[2]], testTime = TestUnempDur$spell,
+#' tryPredErrDisc1 <- predErrCurve(hazards=predHaz, timepoints = 1, 
+#' testTime = TestUnempDur$spell,
 #' testEvent = TestUnempDur$censor1, trainTime = TrainUnempDur$spell,
-#'  trainEvent = TrainUnempDur$censor1)
+#'  trainEvent = TrainUnempDur$censor1, testObjLong=LongTest$obj)
 #' tryPredErrDisc1
 #' 
 #' # Prediction error of the 2. to 10. interval
-#' tryPredErrDisc2 <- predErrCurve (timepoints = 2:10,
-#' estSurvList = predSurv [[2]], testTime = TestUnempDur$spell,
+#' tryPredErrDisc2 <- predErrCurve(hazards=predHaz, timepoints = 2:10,
+#' testTime = TestUnempDur$spell,
 #' testEvent = TestUnempDur$censor1, trainTime = TrainUnempDur$spell,
-#' trainEvent = TrainUnempDur$censor1)
+#' trainEvent = TrainUnempDur$censor1, testObjLong=LongTest$obj)
 #' tryPredErrDisc2
 #' plot(tryPredErrDisc2)
 #' 
 #' @export predErrCurve
-predErrCurve <- function (timepoints, estSurvList, testTime, 
-                              testEvent, trainTime, trainEvent) {
+predErrCurve <- function(hazards, timepoints, testTime, 
+                         testEvent, trainTime, trainEvent,
+                         testObjLong) {
+  
+  # Convert to 1-preds
+  oneMinusPredHaz <- 1 - hazards
+  
+  # Calculate survival curves of all observed time points of each person
+  estSurvList <- aggregate(oneMinusPredHaz ~ obj, data = data.frame(obj=testObjLong), 
+                        FUN=cumprod, na.action = NULL)[[2]]
   
   # Help functions
   WeightFunction <- function () {
@@ -2534,9 +2274,11 @@ predErrCurve <- function (timepoints, estSurvList, testTime,
   
   # Combine outputs
   RET <- list(Output=list(predErr = predErrorValues, weights = StoreWeights), 
-              Input = list(timepoints = timepoints, estSurvList = estSurvList, 
+              Input = list(hazards=hazards,
+                           timepoints = timepoints, 
                            testTime = testTime, testEvent = testEvent, 
-                           trainTime = trainTime, trainEvent = trainEvent, Short = TRUE))
+                           trainTime = trainTime, trainEvent = trainEvent, 
+                           testObjLong=testObjLong, Short = TRUE))
   class(RET) <- "discSurvPredErrDisc"
   return(RET)
 }
@@ -2556,13 +2298,13 @@ predErrCurve <- function (timepoints, estSurvList, testTime,
 #' estimated and observed survival functions.
 #' 
 #' 
-#' @param predErrObj Object generated by function \code{\link{predErrCurve}} ("class discSurvPredErrDisc").
+#' @param predErrObj Object generated by function \code{\link{predErrCurve}} (class "discSurvPredErrDisc").
 #' @param tmax Gives the maximum time interval for which prediction errors are
-#' calculated ("integer vector"). It must be smaller than the maximum observed time in the
+#' calculated (class "integer"). It must be smaller than the maximum observed time in the
 #' training data of the object produced by function \code{\link{predErrCurve}}. 
 #' Default value of NULL means, that all observed intervals are used.
-#' @return Integrated prediction error per time interval ("numeric vector").
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @return Integrated prediction error per time interval (class "numeric").
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{predErrCurve}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv} \cr\cr
@@ -2601,18 +2343,17 @@ predErrCurve <- function (timepoints, estSurvList, testTime,
 #' # Estimate, for example, a generalized, additive model in discrete survival analysis
 #' gamFit <- gam (formula = y ~ s(timeInt) + age + logwage, data = LongTrain, family = binomial())
 #' 
-#' # Estimate survival function of each person in the test data
-#' oneMinusPredHaz <- 1 - predict(gamFit, newdata = LongTest, type = "response")
-#' predSurv <- aggregate(oneMinusPredHaz ~ obj, data = LongTest, FUN = cumprod)
+#' # Predict hazard rates on test data
+#' predHaz <- predict(gamFit, newdata = LongTest, type = "response")
 #' 
 #' # Prediction error in first and second interval
-#' tryPredErrDisc1 <- predErrCurve (timepoints = 1, 
-#' estSurvList = predSurv [[2]], newTime = TestUnempDur$spell,
+#' tryPredErrDisc1 <- predErrCurve(hazards=predHaz, timepoints = 1, 
+#' newTime = TestUnempDur$spell,
 #'  newEvent = TestUnempDur$censor1, trainTime = TrainUnempDur$spell,
-#'  trainEvent = TrainUnempDur$censor1)
+#'  trainEvent = TrainUnempDur$censor1, testObjLong=LongTest$obj)
 #' 
 #' # Estimate integrated prediction error
-#' tryintPredErrCurve <- intPredErrCurve (tryPredErrDisc1)
+#' tryintPredErrCurve <- intPredErrCurve(tryPredErrDisc1)
 #' tryintPredErrCurve
 #' 
 #' # Example up to interval 3 (higher intervals are truncated)
@@ -2657,7 +2398,8 @@ predErrCurve <- function (timepoints, estSurvList, testTime,
 #' summary(gamFit)
 #' 
 #' # Estimate survival function of each person in the test data
-#' oneMinusPredHaz <- 1 - predict(gamFit, newdata = LongTest, type = "response")
+#' predHaz <- predict(gamFit, newdata = LongTest, type = "response")
+#' oneMinusPredHaz <- 1 - predHaz
 #' predSurv <- aggregate(oneMinusPredHaz ~ obj, data = LongTest, FUN = cumprod)
 #' 
 #' # One survival curve is missing: Replace the missing values,
@@ -2687,21 +2429,22 @@ predErrCurve <- function (timepoints, estSurvList, testTime,
 #' as.numeric(as.character(TestCancer$timeDisc))) # TRUE
 #' 
 #' # Prediction error second interval
-#' tryPredErrDisc1 <- predErrCurve (timepoints = 2, 
-#' estSurvList = predSurvTemp, newTime = TestCancer$timeDisc,
-#'  newEvent = TestCancer$status, trainTime = TrainCancer$timeDisc,
-#'  trainEvent = TrainCancer$status)
+#' tryPredErrDisc1 <- predErrCurve(hazards=predHaz, timepoints = 2, 
+#' newTime = TestCancer$timeDisc, newEvent = TestCancer$status, 
+#' trainTime = TrainCancer$timeDisc, trainEvent = TrainCancer$status,
+#' testObjLong=LongTest$obj)
 #' 
 #' # Calculate integrated prediction error
 #' tryintPredErrCurve <- intPredErrCurve (tryPredErrDisc1)
 #' tryintPredErrCurve
 #' 
 #' @noRd
-intPredErrCurve <- function (predErrObj, tmax = NULL) {
+intPredErrCurve <- function(predErrObj, tmax = NULL){
   
   # Input check
-  if(!(class(predErrObj) == "discSurvPredErrDisc")) {
-    stop("Object *predErrObj* is not of class *discSurvPredErrDisc*! Please give an appropriate objecte type as input.")}
+  if( !( identical(class(predErrObj), "discSurvPredErrDisc") ) ) {
+    stop("Object *predErrObj* is not of class *discSurvPredErrDisc*! Please give an appropriate objecte type as input.")
+  }
   
 #  if(predErrObj$Input$Short==FALSE) {
 #  
@@ -2728,7 +2471,8 @@ intPredErrCurve <- function (predErrObj, tmax = NULL) {
 #     TrainLongFull <- dataLong(dataShort=DataSet, timeColumn=as.character(SurvModelFormula) [2], eventColumn=as.character(CensModelFormula) [2])
 #   }
 #   MargFormula <- y ~ timeInt
-#   MargFit <- glm (formula=MargFormula, data=TrainLongFull, family=binomial(link=LinkFunc), control=glm.control(maxit=2500))
+#   MargFit <- glm (formula=MargFormula, data=TrainLongFull, 
+#   family=stats::binomial(link=LinkFunc), control=glm.control(maxit=2500))
 #   PredMargData <- data.frame(timeInt=factor(min(TrainLongFull [, as.character(SurvModelFormula) [2] ]):max(TrainLongFull [, as.character(SurvModelFormula) [2] ])))
 #   MargHaz <- as.numeric(predict(MargFit, PredMargData, type="response"))
 #   # Marginal Probability P(T=t) = \lambda (T=t) \prod_{j=1}^{t-1} (1-\lambda (T=j))
@@ -2747,9 +2491,10 @@ intPredErrCurve <- function (predErrObj, tmax = NULL) {
 #  else {
     # Help function
     predErrDiscTime <- function (t) {
-      predErrCurve (timepoints = t, estSurvList = EstSurvList, 
+      predErrCurve(hazards=hazards, timepoints = t, 
                         testTime = NewTime, testEvent = NewEvent, 
-                        trainTime = TrainTime, trainEvent = TrainEvent)
+                        trainTime = TrainTime, trainEvent = TrainEvent,
+                   testObjLong=testObjLong)
     }
     
     # Estimate marginal probabilities P(T=t)
@@ -2763,11 +2508,12 @@ intPredErrCurve <- function (predErrObj, tmax = NULL) {
                 Only prediction errors up to the latest observed interval time are given.")
       }
     }
-    EstSurvList <- predErrObj$Input$estSurvList
-    NewTime <- predErrObj$Input$newTime
-    NewEvent <- predErrObj$Input$newEvent
+    hazards <- predErrObj$Input$hazards
+    NewTime <- predErrObj$Input$testTime
+    NewEvent <- predErrObj$Input$testEvent
     TrainTime <- predErrObj$Input$trainTime
     TrainEvent <- predErrObj$Input$trainEvent
+    testObjLong <- predErrObj$Input$testObjLong
     
     # Estimate survival function and marginal probabilities without covariates
     TrainLongFull <- dataLong(dataShort = data.frame(TrainTime = TrainTime, TrainEvent = TrainEvent), timeColumn = "TrainTime", 
@@ -2809,10 +2555,12 @@ intPredErrCurve <- function (predErrObj, tmax = NULL) {
 #' 
 #' @description Estimates the martingale residuals of discrete survival model.
 #' 
-#' @param hazards Predicted hazards from a discrete survival model ("numeric vector").
-#' @param dataSetLong Data set in long format ("class data.frame").
-#' @return Martingale residuals for each observation in long format ("numeric vector").
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param hazards Predicted hazards from a discrete survival model (class "numeric").
+#' @param dataLong Data set in long format (class "data.frame").
+#' @param storeAugData Should the augmented data set be saved (class "logical")? 
+#' Defaults is TRUE. The data set is available as attribute "augData".
+#' @return Martingale residuals for each observation in long format (class "numeric").
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link[stats]{glm}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv} \cr\cr
@@ -2842,61 +2590,34 @@ intPredErrCurve <- function (predErrObj, tmax = NULL) {
 #' hazPreds <- predict(contModel, type = "response")
 #' 
 #' # Calculate martingale residuals for the unemployment data subset
-#' MartResid <- martingaleResid (hazards = hazPreds, dataSetLong = UnempDurSubsetLong)
+#' MartResid <- martingaleResid (hazards = hazPreds, dataLong = UnempDurSubsetLong)
 #' MartResid
 #' sum(MartResid)
 #' 
 #' # Plot martingale residuals vs each covariate in the event interval
 #' # Dotted line represents the loess estimate
-#' plot(MartResid, covariates = c("age", "logwage"), dataSetLong = UnempDurSubsetLong)
+#' plot(MartResid, covariates = c("age", "logwage"), dataLong = UnempDurSubsetLong)
 #' 
 #' @export martingaleResid
-martingaleResid <- function(hazards, dataSetLong) {
+martingaleResid <- function(hazards, dataLong, storeAugData=TRUE) {
   
   # Input checks
-  if(!is.data.frame(dataSetLong)) {stop("Argument *dataSetLong* is not in the correct format! Please specify as data.frame object.")}
+  if(!is.data.frame(dataLong)) {stop("Argument *dataLong* is not in the correct format! Please specify as data.frame object.")}
 
   # Calculate residuals
-  splithazPreds <- split(hazards, dataSetLong$obj)
-  splitY <- split(dataSetLong$y, dataSetLong$obj)
+  splithazPreds <- split(hazards, dataLong$obj)
+  if(is.factor(dataLong$y)){
+    dataLong_y <- as.numeric(as.character(dataLong$y))
+  } else{
+    dataLong_y <- dataLong$y
+  }
+  splitY <- split(dataLong_y, dataLong$obj)
   martResid <- sapply(1:length(splitY), function (x) sum(splitY [[x]] - splithazPreds [[x]]))
   class(martResid) <- "discSurvMartingaleResid"
-  return(martResid)
-}
-
-#' @rdname martingaleResid
-#' @param x Object of class "discSurvMartingaleResid"("class discSurvMartingaleResid")
-#' @param covariates Names of covariates to plot ("character vector").
-#' @param dataSetLong Data in long format ("class data.frame").
-#' @param \dots Additional arguments to the plot function
-# #' @author Thomas Welchowski
-#' @details Gives a different plot of each marginal covariate against the martingale
-#' residuals. Additionally a nonparametric \code{\link{loess}} estimation is
-#' done.
-#' @keywords internal
-#' @method plot discSurvMartingaleResid
-#' @export
-plot.discSurvMartingaleResid <- function (x, covariates, dataSetLong, ...) {
-
-  splitDataSetLong <- split(dataSetLong, dataSetLong$obj)
-  tailSplitDataSetLong <- lapply(splitDataSetLong, function (j) tail(j, 1))
-  tailSplitDataSetLong <- do.call(rbind, tailSplitDataSetLong)
-  
-  # Covariates of interest
-  lengthCovariates <- length(covariates)
-
-  # Create plots of covariates
-  for( i in 1:lengthCovariates ) {
-    tempData <- data.frame(x = tailSplitDataSetLong [, covariates [i] ], y = c(x))
-    tempData <- tempData [order(tempData$x), ]
-    plot(x = tempData$x, y = tempData$y, las = 1, xlab = covariates [i], 
-         ylab = "Martingale Residuals", ...)
-    if(is.numeric(tempData$x)) {
-      loessPred <- predict(loess(formula = y ~ x, data = tempData))
-      lines(x = tempData$x, y = loessPred)
-    }
-    abline(h = 0, lty = 2)
+  if(storeAugData){
+    attr(martResid, "augData") <- dataLong
   }
+  return(martResid)
 }
 
 ########################
@@ -2914,24 +2635,24 @@ plot.discSurvMartingaleResid <- function (x, covariates, dataSetLong, ...) {
 #' prediction.
 #' 
 #' 
-#' @param dataSet Original data in short format ("class data.frame").
+#' @param dataSet Original data in short format (class "data.frame").
 #' @param survModelFormula Gives the specified relationship of discrete
-#' response and covariates ("class formula"). The formula is designed, that the intercepts for
+#' response and covariates (class "formula"). The formula is designed, that the intercepts for
 #' the time dependent base line hazards are always included. Therefore only
 #' covariates should be given in this formula. This argument is required to be
 #' of class "formula".
 #' @param eventColumn Gives the column name of the event indicator (1=observed,
-#' 0=censored) ("character vector").
+#' 0=censored) (class "character").
 #' @param linkFunc Specifies the desired link function in use of generalized,
-#' linear models ("character vector").
+#' linear models (class "character").
 #' @param idColumn Gives the column name of the identification number of each
-#' person ("character vector"). Default value of NULL means, that
+#' person (class "character"). Default value of NULL means, that
 #' each row equals one person (no repeated measurements).
 #' @return \itemize{ \item{Output} List with objects: \itemize{ \item{DevResid}
-#' Square root of deviance residuals as numeric vector.  \item{GlmFit} Fit
-#' object of class (generalized, linear model used in the calculations) }
+#' Square root of deviance residuals as class "numeric".  \item{GlmFit} Fit
+#' object of class c("glm", "lm") }
 #' \item{Input} A list of given argument input values (saved for reference) }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{adjDevResidGlm}}, \code{\link{glm}}, 
 #' \code{\link{predErrCurve}}
 #' @references 
@@ -2991,14 +2712,14 @@ devResid <- function (dataSet, survModelFormula, eventColumn, linkFunc = "logit"
 }
 
 #' @rdname devResid
-#' @param x Object of class "discSurvDevResid"("class discSurvDevResis")
-#' @param \dots Additional arguments to S3 methods.
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvDevResid"
+#' @param \dots Specification of additional arguments in function \code{\link[base]{print}}.
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvDevResid
 #' @noRd
 print.discSurvDevResid <- function (x, ...) {
-  print(round(x$Output$DevResid, 4))
+  print(round(x$Output$DevResid, 4), ...)
 }
 
 ########################
@@ -3014,26 +2735,24 @@ print.discSurvDevResid <- function (x, ...) {
 #' generalized, linear models. The adjusted deviance residuals should be
 #' approximately normal distributed, in the case of a well fitting model.
 #' 
-#' @param dataShort Original data in short format ("class data.frame").
+#' @param dataShort Original data in short format (class "data.frame").
 #' @param survModelFormula Gives the specified relationship of discrete
-#' response and covariates("class formula"). The formula is designed, that the intercepts for
+#' response and covariates (class "formula"). The formula is designed, that the intercepts for
 #' the time dependent base line hazards are always included. Therefore only
 #' covariates should be given in this formula. This argument is required to be
 #' of class "formula".
 #' @param eventColumn Gives the column name of the event indicator (1=observed,
-#' 0=censored) ("character vector").
-#' @param linkFunc Specifies the desired link function in use of generalized,
-#' linear models("character vector").
+#' 0=censored) (class "character").
+#' @param linkFunc Specifies the desired link function of the generalized,
+#' linear model (class "character").
 #' @param idColumn Gives the column name of the identification number of each
-#' person ("character vector"). Default value of NULL means, that
+#' person (class "character"). Default value of NULL means, that
 #' each row equals one person (no repeated measurements).
-#' @param \dots Additional arguments to S3 methods.
 #' @return \itemize{ \item{Output} List with objects: \itemize{
-#' \item{AdjDevResid} Adjusted deviance residuals as numeric vector.
-#' \item{GlmFit} Fit object of class (generalized, linear model used in the
-#' calculations) } \item{Input} A list of given argument input values (saved for
+#' \item{AdjDevResid} Adjusted deviance residuals as class "numeric".
+#' \item{GlmFit} Fit object of class c("glm", "lm") } \item{Input} A list of given argument input values (saved for
 #' reference) }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{devResid}}, \code{\link{glm}}, \code{\link{predErrCurve}}
 #' @references 
 #' \insertRef{tutzModelDisc}{discSurv} \cr\cr
@@ -3104,7 +2823,12 @@ adjDevResidGlm <- function (dataShort, survModelFormula, eventColumn, linkFunc =
   
   # Calculate residuals
   splitHazards <- split(hazards, dataShortLong$obj)
-  splitY <- split(dataShortLong$y, dataShortLong$obj)
+  if( is.factor(dataShortLong$y) ){
+    dataLong_y <- as.numeric(as.character(dataShortLong$y))
+  } else{
+    dataLong_y <- dataShortLong$y
+  }
+  splitY <- split(dataLong_y, dataShortLong$obj)
   Residuals <- sapply(1:length(splitY), AdjDevResid)
   Output <- list(Output = list(AdjDevResid = Residuals, GlmFit = glmFit), 
                  Input = list(dataShort = dataShort, survModelFormula = survModelFormula, eventColumn = eventColumn, linkFunc = linkFunc, idColumn = idColumn))
@@ -3113,27 +2837,13 @@ adjDevResidGlm <- function (dataShort, survModelFormula, eventColumn, linkFunc =
 }
 
 #' @rdname adjDevResidGlm
-#' @param x Object of class "discSurvAdjDevResid"("class discSurvAdjDevResid")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @param x Object of class "discSurvAdjDevResid"
+# #' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @keywords internal
 #' @method print discSurvAdjDevResid
 #' @noRd
 print.discSurvAdjDevResid <- function (x, ...) {
   print(round(x$Output$AdjDevResid, 4))
-}
-
-#' @rdname adjDevResidGlm
-#' @param x Object of class "discSurvAdjDevResid"("class discSurvAdjDevResid")
-# #' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
-#' @details Is called implicitly by using standard plot function on an object of class
-#' "discSurvAdjDevResid". It plots a qqplot against the normal distribution. If
-#' the model fits the data well, it should be approximately normal distributed.
-#' @keywords internal
-#' @method plot discSurvAdjDevResid
-#' @noRd
-plot.discSurvAdjDevResid <- function (x, ...) {
-  qqnorm (y = x$Output$AdjDevResid, las = 1, ...)
-  qqline(y = x$Output$AdjDevResid, ...)
 }
 
 ########################
@@ -3142,24 +2852,24 @@ plot.discSurvAdjDevResid <- function (x, ...) {
 # Description
 # Calculates the adjusted deviance residuals for arbitrary hazard prediction models. Should be normal distributed, in the case of a well fitting model.
 
-#' Adjusted Deviance Residuals in short format
+#' Adjusted Deviance Residuals
 #' 
-#' Calculates the adjusted deviance residuals for arbitrary prediction models.
+#' Calculates the adjusted deviance residuals in short format for arbitrary prediction models.
 #' The adjusted deviance residuals should be approximately normal distributed,
 #' in the case of a well fitting model.
 #' 
 #' 
-#' @param dataLong Data set in long format ("class data.frame").
-#' @param hazards Estimated discrete hazards of the data in long format("numeric vector"). Hazard
+#' @param dataLong Data set in long format (class "data.frame").
+#' @param hazards Estimated discrete hazards of the data in long format (class "numeric"). Hazard
 #' rates are probabilities and therefore restricted to the interval [0, 1].
 #' @return \itemize{ \item{Output} List with objects: \itemize{
-#' \item{AdjDevResid} Adjusted deviance residuals as numeric vector }
+#' \item{AdjDevResid} Adjusted deviance residuals as class "numeric" }
 #' \item{Input} A list of given argument input values (saved for reference) }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{intPredErr}}, \code{\link{predErrCurve}}
 #' @references 
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
-#' \insertRef{tutzRegCat}{discSurv}
+#' \insertRef{tutzRegCat}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv} 
 #' @keywords survival
 #' @examples
 #' 
@@ -3201,7 +2911,12 @@ adjDevResid <- function(dataLong, hazards) {
 
   # Calculate residuals
   splitHazards <- split(hazards, dataLong$obj)
-  splitY <- split(dataLong$y, dataLong$obj)
+  if( is.factor(dataLong$y) ){
+    dataLong_y <- as.numeric(as.character(dataLong$y))
+  } else{
+    dataLong_y <- dataLong$y
+  }
+  splitY <- split(dataLong_y, dataLong$obj)
   Residuals <- sapply(1:length(splitY), AdjDevResid)
   Output <- list(Output = list(AdjDevResid = Residuals), 
                  Input = list(dataLong = dataLong, hazards = hazards))
@@ -3223,20 +2938,20 @@ adjDevResid <- function(dataLong, hazards) {
 #' discrete survival analysis.
 #' 
 #' 
-#' @param dataLong Original data in long format ("class data.frame").
+#' @param dataLong Original data in long format (class "data.frame").
 #' The correct format can be specified with data preparation, see e. g.
 #' \code{\link{dataLong}}.
-#' @param hazards Estimated discrete hazards of the data in long format("numeric vector"). Discrete
+#' @param hazards Estimated discrete hazards of the data in long format (class "numeric"). Discrete
 #' discrete hazards are probabilities and therefore restricted to the interval [0,
 #' 1].
 #' @return \itemize{ \item{Output} List with objects: \itemize{ \item{DevResid}
-#' Square root of deviance residuals as numeric vector.  } \item{Input} A list
+#' Square root of deviance residuals as class "numeric".  } \item{Input} A list
 #' of given argument input values (saved for reference) }
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{adjDevResid}}, \code{\link{predErrCurve}}
 #' @references 
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
-#' \insertRef{tutzRegCat}{discSurv}
+#' \insertRef{tutzRegCat}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv} 
 #' @keywords survival
 #' @examples
 #' 
@@ -3281,7 +2996,12 @@ devResid <- function(dataLong, hazards) {
 
   # Calculate residuals
   splitHazards <- split(hazards, dataLong$obj)
-  splitY <- split(dataLong$y, dataLong$obj)
+  if( is.factor(dataLong$y) ){
+    dataLong_y <- as.numeric(as.character(dataLong$y))
+  } else{
+    dataLong_y <- dataLong$y
+  }
+  splitY <- split(dataLong_y, dataLong$obj)
   Residuals <- sapply(1:length(splitY), SquDevResid)
   Output <- list(Output = list(DevResid = sqrt(Residuals)), 
                  Input = list(dataLong = dataLong, hazards = hazards))
@@ -3292,28 +3012,43 @@ devResid <- function(dataLong, hazards) {
 ##################
 # C-Index
 
-#' Concordance index
+#' Concordance Index
 #' 
 #' Calculates the concordance index for discrete survival models, which does not depend on time. 
-#' This is the probability that, for a pair of randomly chosen comparable samples, the sample with the higher risk prediction will
-#' experience an event before the other sample or belongs to a higher binary class.
-#' 
+#' This is the probability that, for a pair of randomly chosen comparable samples, 
+#' the sample with the higher risk prediction will experience an event before 
+#' the other sample or belongs to a higher binary class. Estimation of the concordance index
+#' requires estimation of the time dependent area under the curve (AUC) with time specific
+#' sensitivities and specificities. Additional investigation of these measures allows
+#' a more fine grained view on the performance of the discrete survival model.
 #' 
 #' @param marker Gives the predicted values of the linear predictor of a
-#' regression model ("numeric vector"). May also be on the response scale.
-#' @param testTime New time intervals in the test data ("integer vector").
-#' @param testEvent Event indicators in the test data ("binary vector").
-#' @param trainTime Time intervals in the training data ("integer vector").
-#' @param trainEvent Event indicators in the training data ("binary vector").
-#' @return Value of discrete concordance index between zero and one ("numeric
-#' vector").
+#' regression model (class "numeric"). May also be on the response scale.
+#' @param testTime New time intervals in the test data (class "integer").
+#' @param testEvent Event indicators in the test data (binary vector).
+#' @param trainTime Time intervals in the training data (class "integer").
+#' @param trainEvent Event indicators in the training data (binary vector).
+#' @return Value of discrete concordance index between zero and one (class "numeric").
+#' @details Additional measures are available in the attribute "addMeasures" 
+#' as list with structure
+#' \itemize{ 
+#' \item{tprAllTime:} Time dependent sensitivities data. 
+#' \item{fprAllTime:} Time dependent specificities data. 
+#' \item{aucAllTime:} Time dependent area under the curve data. 
+#' \item{MargProb:} Marginal distribution of discrete intervals.
+#' \item{MargSurv:} Discrete survival curve.
+#' \item{Input:} Storage function of objects computed from internal functions.
+#' }
+#' For each list element \emph{tprAllTime, fprAllTime, aucAllTime, MargProb, MargSurv} are
+#' plot methods available.
 #' @note It is assumed that all time points up to the last observed interval
-#' [a_{q-1}, a_q) are available.
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' \eqn{\left[ a_{q-1}, a_q \right)} are available.
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @references 
+#' \insertRef{heagertySurvROC}{discSurv} \cr\cr
 #' \insertRef{schmidDiscMeasure}{discSurv} \cr\cr
 #' \insertRef{unoEvalPred}{discSurv} \cr\cr
-#' \insertRef{heagertySurvROC}{discSurv}
+#' \insertRef{zadehBiasCrossEntropy}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -3345,54 +3080,105 @@ devResid <- function(dataLong, hazards) {
 #' timeInt = UnempDurSubsetTest$spell))
 #' 
 #' # Evaluate C-Index based on short data format
-#' cIndex(marker = gamFitPreds, 
+#' cIndex1 <- cIndex(marker = gamFitPreds, 
 #' testTime = UnempDurSubsetTest$spell, 
 #' testEvent = UnempDurSubsetTest$censor1, 
 #' trainTime = UnempDurSubsetTrain$spell, 
 #' trainEvent = UnempDurSubsetTrain$censor1)
+#' cIndex1[1]
 #' 
-#' #####################################
-#' # Example National Wilm's Tumor Study
+#' # Plot time-dependent AUC
+#' plot(cIndex1, selectPlot="auc")
 #' 
-#' library(survival)
-#' head(nwtco)
-#' summary(nwtco$rel)
+#' # Plot time-dependent sensitivities
+#' plot(cIndex1, selectPlot="tpr")
 #' 
-#' # Select subset
-#' set.seed(-375)
-#' Indices <- sample(1:dim(nwtco)[1], 500)
-#' nwtcoSub <- nwtco [Indices, ]
+#' # Plot time-dependent specificities
+#' plot(cIndex1, selectPlot="fpr")
 #' 
-#' # Convert time range to 30 intervals
-#' intLim <- quantile(nwtcoSub$edrel, prob = seq(0, 1, length.out = 30))
-#' intLim [length(intLim)] <- intLim [length(intLim)] + 1
-#' nwtcoSubTemp <- contToDisc(dataShort = nwtcoSub, timeColumn = "edrel", intervalLimits = intLim)
-#' nwtcoSubTemp$instit <- factor(nwtcoSubTemp$instit)
-#' nwtcoSubTemp$histol <- factor(nwtcoSubTemp$histol)
-#' nwtcoSubTemp$stage <- factor(nwtcoSubTemp$stage)
+#' # Plot marginal probabilities
+#' plot(cIndex1, selectPlot="margProb")
 #' 
-#' # Split in training and test sample
-#' set.seed(-570)
-#' TrainingSample <- sample(1:dim(nwtcoSubTemp)[1], round(dim(nwtcoSubTemp)[1]*0.75))
-#' nwtcoSubTempTrain <- nwtcoSubTemp [TrainingSample, ]
-#' nwtcoSubTempTest <- nwtcoSubTemp [-TrainingSample, ]
+#' # Plot survival curve
+#' plot(cIndex1, selectPlot="margSurv")
 #' 
-#' # Convert to long format
-#' nwtcoSubTempTrainLong <- dataLong(dataShort = nwtcoSubTempTrain, 
-#' timeColumn = "timeDisc", eventColumn = "rel", timeAsFactor=TRUE)
-#' 
-#' # Estimate glm
-#' inputFormula <- y ~ timeInt + histol + instit + stage
-#' glmFit <- glm(formula = inputFormula, data = nwtcoSubTempTrainLong, family = binomial())
-#' linPreds <- predict(glmFit, newdata = cbind(nwtcoSubTempTest, 
-#' timeInt = factor(nwtcoSubTempTest$timeDisc, levels=levels(nwtcoSubTempTrainLong$timeInt))))
-#' 
-#' # Evaluate C-Index based on short data format
-#' cIndex(marker = linPreds, 
-#' testTime = as.numeric(as.character(nwtcoSubTempTest$timeDisc)), 
-#' testEvent = nwtcoSubTempTest$rel, 
-#' trainTime = as.numeric(as.character(nwtcoSubTempTrain$timeDisc)), 
-#' trainEvent = nwtcoSubTempTrain$rel) 
+#'#####################################
+#'# Example National Wilm's Tumor Study
+#'
+#'library(survival)
+#'head(nwtco)
+#'summary(nwtco$rel)
+
+#'# Select subset
+#'set.seed(-375)
+#'Indices <- sample(1:dim(nwtco)[1], 500)
+#'nwtcoSub <- nwtco [Indices, ]
+#'
+#'# Convert time range to 30 intervals
+#'intLim <- quantile(nwtcoSub$edrel, prob = seq(0, 1, length.out = 30))
+#'intLim [length(intLim)] <- intLim [length(intLim)] + 1
+#'nwtcoSubTemp <- contToDisc(dataShort = nwtcoSub, timeColumn = "edrel", intervalLimits = intLim)
+#'nwtcoSubTemp$instit <- factor(nwtcoSubTemp$instit)
+#'nwtcoSubTemp$histol <- factor(nwtcoSubTemp$histol)
+#'nwtcoSubTemp$stage <- factor(nwtcoSubTemp$stage)
+#'
+#'# Split in training and test sample
+#'set.seed(-570)
+#'TrainingSample <- sample(1:dim(nwtcoSubTemp)[1], round(dim(nwtcoSubTemp)[1]*0.75))
+#'nwtcoSubTempTrain <- nwtcoSubTemp [TrainingSample, ]
+#'nwtcoSubTempTest <- nwtcoSubTemp [-TrainingSample, ]
+
+#'# Convert to long format
+#'nwtcoSubTempTrainLong <- dataLong(dataShort = nwtcoSubTempTrain,
+#'                                  timeColumn = "timeDisc", eventColumn = "rel", timeAsFactor=TRUE)
+#'
+#'# Estimate continuation ratio model
+#'inputFormula <- y ~ timeInt + histol + instit + stage
+#'glmFit <- glm(formula = inputFormula, data = nwtcoSubTempTrainLong, family = binomial())
+#'
+#'# Event and time points not available for new patients
+#'# -> Average out predictions with marginal distribution of discrete time intervals
+#'# based on training data
+#'margDiscT <- prop.table(table(factor(nwtcoSubTempTrain$timeDisc,
+#'                                     levels=1:max(nwtcoSubTempTrain$timeDisc))))
+#'# -> First interval was not observed as endpoint in training data
+#'
+#'# Integrate out time from predictions
+#'# Convert to long format
+#'nwtcoSubTempTestLong <- dataLong(dataShort = nwtcoSubTempTest,
+#'                                 timeColumn = "timeDisc", eventColumn = "rel", timeAsFactor=TRUE,
+#'                                 aggTimeFormat = TRUE, lastTheoInt = max(nwtcoSubTempTrain$timeDisc))
+#'linPreds_time <- predict(glmFit, newdata = nwtcoSubTempTestLong)
+#'linPreds <- aggregate(time ~ ID,
+#'                      data=data.frame(time=linPreds_time, ID=nwtcoSubTempTestLong$obj),
+#'                      FUN = function(x) sum(x * margDiscT))[,2]
+#'
+#'# Evaluate C-Index based on short data format
+#'cIndex(marker = linPreds,
+#'       testTime = as.numeric(as.character(nwtcoSubTempTest$timeDisc)),
+#'       testEvent = nwtcoSubTempTest$rel,
+#'       trainTime = as.numeric(as.character(nwtcoSubTempTrain$timeDisc)),
+#'       trainEvent = nwtcoSubTempTrain$rel)
+#'# 0.6397157
+#'
+#'# Comparison to model without covariates
+#'inputFormula2 <- y ~ timeInt
+#'glmFit2 <- glm(formula = inputFormula2, data = nwtcoSubTempTrainLong, family = binomial())
+#'
+#'# Integrate out time from predictions
+#'linPreds_time2 <- predict(glmFit2, newdata = nwtcoSubTempTestLong)
+#'linPreds2 <- aggregate(time ~ ID,
+#'                       data=data.frame(time=linPreds_time2, ID=nwtcoSubTempTestLong$obj),
+#'                       FUN = function(x) sum(x * margDiscT))[,2]
+#'
+#'# Evaluate C-Index based on short data format
+#'cIndex(marker = linPreds2,
+#'       testTime = as.numeric(as.character(nwtcoSubTempTest$timeDisc)),
+#'       testEvent = nwtcoSubTempTest$rel,
+#'       trainTime = as.numeric(as.character(nwtcoSubTempTrain$timeDisc)),
+#'       trainEvent = nwtcoSubTempTrain$rel)
+#'# 0.5 -> Model not informative
+
 #' 
 #' 
 #' @export cIndex
@@ -3401,7 +3187,10 @@ cIndex <- function(marker, testTime, testEvent, trainTime, trainEvent){
                          testEvent, trainTime, trainEvent)
   fprFit <- fprUnoShort(timepoint = 1, marker, testTime)
   aucFit <- aucUno(tprFit, fprFit)
-  CFit <- unname(concorIndex(aucFit)$Output)
+  concorIndex1 <- concorIndex(aucFit)
+  CFit <- unname(concorIndex1$Output)
+  attr(CFit, "addMeasures") <- concorIndex1
+  class(CFit) <- "discSurv_cIndex"
   return(CFit)
 }
 
@@ -3411,32 +3200,32 @@ cIndex <- function(marker, testTime, testEvent, trainTime, trainEvent){
 # Integrated prediction error curves 
 
 
-#' Integrated prediction error
+#' Integrated Prediction Error
 #' 
 #' Computes the integrated prediction error curve for discrete survival models.
 #' 
 #' 
-#' @param hazards Predicted discrete hazards in the test data ("numeric vector").
+#' @param hazards Predicted discrete hazards in the test data (class "numeric").
 #' @param testTime Discrete time intervals in short format of the test set
-#' ("integer vector").
-#' @param testEvent Events in short format in the test set ("binary vector").
+#' (class "integer").
+#' @param testEvent Events in short format in the test set (binary vector).
 #' @param trainTime Discrete time intervals in short format of the
-#' training data set ("integer vector").
-#' @param trainEvent Events in short format in the training set ("binary
-#' vector").
-#' @param testDataLong Test data in long format("class data.frame"). The discrete survival function is
-#' calculated based on the predicted hazards. It is assumed that the data was
-#' preprocessed with a function with prefix "dataLong", see e. g.
-#' \code{\link{dataLong}}, \code{\link{dataLongTimeDep}}.
+#' training data set (class "integer").
+#' @param trainEvent Events in short format in the training set (binary
+#' vector).
+#' @param testObjLong Independent observation identification numbers of 
+#' test data in long format (integer vector). 
+#' For example in medicine, this would be patient IDs. 
+#' Each patient should have a unique identifier.
 #' @param tmax Gives the maximum time interval for which prediction errors are
-#' calculated ("integer vector"). It must be smaller than the maximum observed time in the
+#' calculated (class "integer"). It must be smaller than the maximum observed time in the
 #' training data of the object produced by function. The default setting NULL means, that all observed intervals are used.
-#' @return Integrated prediction error ("numeric vector").
-#' @author Thomas Welchowski \email{welchow@@imbie.meb.uni-bonn.de}
+#' @return Integrated prediction error (class "numeric").
+#' @author Thomas Welchowski \email{t.welchowski@@psychologie.uzh.ch}
 #' @seealso \code{\link{predErrCurve}}, \code{\link[stats]{aggregate}}
 #' @references
-#' \insertRef{tutzModelDisc}{discSurv} \cr\cr
-#' \insertRef{gneitingPropScore}{discSurv}
+#' \insertRef{gneitingPropScore}{discSurv} \cr\cr
+#' \insertRef{tutzModelDisc}{discSurv}
 #' @keywords survival
 #' @examples
 #' 
@@ -3488,24 +3277,18 @@ cIndex <- function(marker, testTime, testEvent, trainTime, trainEvent){
 #' intPredErr(hazards = testPredHaz, 
 #' testTime = TestCancer$timeDisc, testEvent = TestCancer$status, 
 #' trainTime = TrainCancer$timeDisc, trainEvent = TrainCancer$status, 
-#' testDataLong = LongTest)
+#' testObjLong = LongTest$obj)
 #' 
 #' @export intPredErr
 intPredErr <- function(hazards, testTime, 
                            testEvent, trainTime, trainEvent, 
-                           testDataLong, tmax = NULL){
-  
-    # Convert to 1-preds
-    oneMinusPredHaz <- 1 - hazards
-    
-    # Calculate survival curves of all observed time points of each person
-    predSurv <- aggregate(oneMinusPredHaz ~ obj, data = testDataLong, 
-                          FUN=cumprod, na.action = NULL)
-    
+                           testObjLong, tmax = NULL){
+
     # Calculate prediction error curve value in first interval
-    pecObj <- predErrCurve(timepoints = 1, estSurvList = predSurv[[2]], 
+    pecObj <- predErrCurve(hazards=hazards, timepoints = 1, 
                                testTime = testTime, testEvent = testEvent, 
-                               trainTime = trainTime, trainEvent = trainEvent)
+                               trainTime = trainTime, trainEvent = trainEvent,
+                           testObjLong=testObjLong)
     
     # Estimate integrated prediction error curves
     if( is.null(tmax) ){

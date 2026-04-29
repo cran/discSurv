@@ -2,19 +2,22 @@
 % Please edit documentation in R/DiscSurvEstimation.R
 \name{estSurvCens}
 \alias{estSurvCens}
-\title{Estimated Survival Function of Censoring Process}
+\title{Survival Function Of Censoring Process}
 \usage{
-estSurvCens(dataShort, timeColumn, eventColumns)
+estSurvCens(dataShort, timeColumn, eventColumns, censInterval = "middle")
 }
 \arguments{
-\item{dataShort}{Data in original short format ("class data.frame").}
+\item{dataShort}{Data in original short format (class "data.frame").}
 
-\item{timeColumn}{Name of column with discrete time intervals ("character
-vector").}
+\item{timeColumn}{Name of column with discrete time intervals (class "character").}
 
-\item{eventColumns}{Names of the event columns of \code{dataShort}("character vector"). In the
+\item{eventColumns}{Names of the event columns of \code{dataShort} (class "character"). In the
 competing risks case the event columns have to be in dummy encoding format
-("numeric vector").}
+(class "numeric").}
+
+\item{censInterval}{Assumption about when censoring takes places within an interval
+on the continuous time scale (class "character"). 
+Possible values are "start", "middle", "end". Default is "middle".}
 }
 \value{
 Named vector of estimated survival function of the censoring process
@@ -25,11 +28,10 @@ Estimates the marginal survival function G(T=t) of the censoring process based o
 a life table estimator. Compatible with single event and competing risks data.
 }
 \note{
-In the censoring survival function the last time interval [a_q, Inf)
+In the censoring survival function the last time interval \eqn{\left[ a_q, \infty \right)}
 has the probability of zero.
 }
 \examples{
-
 
 # Load unemployment data
 library(Ecdat)
@@ -63,6 +65,6 @@ estG
 \code{\link{estSurv}}
 }
 \author{
-Thomas Welchowski \email{welchow@imbie.meb.uni-bonn.de}
+Thomas Welchowski \email{t.welchowski@psychologie.uzh.ch}
 }
 \keyword{survival}

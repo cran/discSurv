@@ -2,7 +2,7 @@
 % Please edit documentation in R/DiscSurvEstimationCR.R
 \name{estMargProbCompRisks}
 \alias{estMargProbCompRisks}
-\title{Estimated Marginal Probabilities for Competing Risks}
+\title{Marginal Probabilities For Competing Risks}
 \usage{
 estMargProbCompRisks(hazards)
 }
@@ -14,17 +14,18 @@ Discrete hazards of each time interval are stored in the rows and the number of 
 Estimated marginal probabilities ("numeric matrix")
 }
 \description{
-Estimates the marginal probability P(T = t,R = r|x) based on estimated discrete hazards of a competing risks model.
-The discrete hazards may or may not depend on covariates. The covariates have to
-be equal across all estimated discrete hazards. Therefore the given discrete hazards
-should only vary over time.
+Estimates the marginal probability P(T = t, R = r|x) based on estimated 
+discrete hazards of a competing risks model. The discrete hazards may or may 
+not depend on covariates. The covariates have to be equal across all 
+estimated discrete hazards. Therefore the given discrete hazards should only 
+vary over time.
 }
 \details{
-The argument \emph{hazards} must be given for all intervals [a_0, a_1), [a_1,
-a_2), ..., [a_{q-1}, a_q), [a_q, Inf).
+The argument \emph{hazards} must be given for all intervals \eqn{\left[ a_0, a_1 \right), \left[ a_1,
+a_2 \right), ..., \left[ a_{q-1}, a_q \right), \left[ a_q, \infty \right)}.
 }
 \note{
-It is assumed that all time points up to the last interval [a_q, Inf)
+It is assumed that all time points up to the last interval \eqn{\left[ a_q, \infty \right)}
 are available. If not already present, these can be added manually. 
 In competing risk settings the marginal probabilities of the last theoretical interval 
 depend on the assumptions on the discrete hazards in the last theoretical interval. 
@@ -76,7 +77,7 @@ all.equal(MarginalProbCondX[6, ], MarginalProbCondX2[6, ])
 \code{\link{estMargProb}}
 }
 \author{
-Moritz Berger \email{moritz.berger@imbie.uni-bonn.de} \cr \url{https://www.imbie.uni-bonn.de/personen/dr-moritz-berger/}
+Moritz Berger \email{moritz.berger@zi-mannheim.de}
 }
 \keyword{competing}
 \keyword{discrete}
